@@ -1,0 +1,272 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+import 'package:sembast/sembast_memory.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+
+import '../features/weather/style_preferences.dart';
+import 'demo.dart';
+import 'local_wardrobe.dart';
+
+typedef CloudState = ({
+  int revision,
+  WardrobeSnapshot wardrobe,
+  Map<String, String> media,
+});
+
+abstract interface class WardrobeGateway {
+  Future<CloudState> read();
+  Future<int> commit(
+    int revision,
+    WardrobeSnapshot next,
+    Map<String, String> media,
+  );
+  Future<String> upload(String id, Uint8List bytes);
+  Future<Uint8List> download(String path);
+  Future<void> remove(List<String> paths);
+  Future<void> collectUnused();
+}
+
+class SupabaseWardrobeGateway implements WardrobeGateway {
+  SupabaseWardrobeGateway(this.client, this.owner);
+  final SupabaseClient client;
+  final String owner;
+  StorageFileApi get bucket => client.storage.from('wardrobe-media');
+
+  @override
+  Future<CloudState> read() async {
+    final row = await client.rpc(
+      'read_wardrobe',
+      params: {'expected_owner': owner},
+    );
+    if (row == null) {
+      throw const WardrobeProblem('Sign in again to open this wardrobe.');
+    }
+    return (
+      revision: row['revision'] as int,
+      wardrobe: WardrobeSnapshot.fromMap(
+        Map<String, Object?>.from(row['wardrobe'] as Map),
+      ),
+      media: Map<String, String>.from(row['media'] as Map),
+    );
+  }
+
+  @override
+  Future<int> commit(
+    int revision,
+    WardrobeSnapshot next,
+    Map<String, String> media,
+  ) async => await client.rpc(
+    'save_wardrobe',
+    params: {
+      'expected_owner': owner,
+      'expected_revision': revision,
+      'wardrobe': next.toMap(),
+      'media': media,
+    },
+  ) as int;
+
+  @override
+  Future<String> upload(String id, Uint8List bytes) async {
+    final path = '$owner/$id/${const Uuid().v4()}.png';
+    await bucket.uploadBinary(
+      path,
+      bytes,
+      fileOptions: const FileOptions(contentType: 'image/png'),
+    );
+    return path;
+  }
+
+  @override
+  Future<Uint8List> download(String path) async {
+    if (!path.startsWith('$owner/')) {
+      throw const WardrobeProblem('Photo unavailable.');
+    }
+    final url = await bucket.createSignedUrl(path, 60);
+    final response = await http
+        .get(Uri.parse(url))
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) {
+      throw const WardrobeProblem('Could not load the photo. Try again.');
+    }
+    return response.bodyBytes;
+  }
+
+  @override
+  Future<void> remove(List<String> paths) async {
+    if (paths.isNotEmpty) await bucket.remove(paths);
+  }
+
+  @override
+  Future<void> collectUnused() async {
+    final paths = await client.rpc('unused_wardrobe_media');
+    await remove(List<String>.from(paths as List));
+  }
+}
+
+class CloudWardrobe implements WardrobeStorage {
+  CloudWardrobe(this.gateway);
+  final WardrobeGateway gateway;
+  late CloudState _current;
+  bool _closed = false;
+  final _updates = StreamController<CloudState>.broadcast(sync: true);
+  void dispose() {
+    _closed = true;
+    unawaited(_updates.close());
+  }
+
+  void _publish(CloudState state) {
+    if (_closed) return;
+    _current = state;
+    _updates.add(state);
+  }
+
+  @override
+  Future<WardrobeSnapshot> initialize(DateTime today) async {
+    final result = await gateway.read();
+    _publish(result);
+    unawaited(gateway.collectUnused().catchError((Object _) {}));
+    return result.wardrobe;
+  }
+
+  Stream<CloudState> _states() => Stream.multi((events) {
+    events.add(_current);
+    final sub = _updates.stream.listen(
+      events.add,
+      onError: events.addError,
+      onDone: events.close,
+    );
+    events.onCancel = sub.cancel;
+  });
+  @override
+  Stream<WardrobeSnapshot> watch() => _states().map((s) => s.wardrobe);
+  @override
+  Stream<Uint8List?> watchPhoto(String id) => _states()
+      .map((s) => s.media[id])
+      .distinct()
+      .asyncMap(
+        (path) async => path == null ? null : await gateway.download(path),
+      );
+
+  // Run the same validation and mutation as offline mode on an isolated copy.
+  // Publish only after the server commits the entire operation at its revision.
+  Future<T> _change<T>(
+    Future<T> Function(LocalWardrobe) action, {
+    Map<String, Uint8List> uploads = const {},
+    bool replacePhotos = false,
+  }) async {
+    final base = _current;
+    final db = await newDatabaseFactoryMemory().openDatabase('staging');
+    try {
+      await LocalWardrobe.stage(db, base.wardrobe.toMap());
+      final staging = LocalWardrobe(db);
+      final result = await action(staging);
+      final next = await staging.watch().first;
+      final media = <String, String>{if (!replacePhotos) ...base.media};
+      final needed = next.items
+          .where((i) => i.hasPhoto)
+          .map((i) => i.id)
+          .toSet();
+      media.removeWhere((id, _) => !needed.contains(id));
+      for (final entry in uploads.entries) {
+        media[entry.key] = await gateway.upload(entry.key, entry.value);
+      }
+      final revision = await gateway.commit(base.revision, next, media);
+      if (!_closed && revision > _current.revision) {
+        _publish((revision: revision, wardrobe: next, media: media));
+      }
+      final obsolete = base.media.values
+          .toSet()
+          .difference(media.values.toSet())
+          .toList();
+      unawaited(gateway.remove(obsolete).catchError((Object _) {}));
+      return result;
+    } on WardrobeProblem {
+      rethrow;
+    } catch (_) {
+      // A timeout can occur after commit. Refresh before retrying, and leave
+      // unreferenced uploads to the server's age-gated cleanup query.
+      try {
+        final latest = await gateway.read();
+        if (!_closed && latest.revision >= _current.revision) _publish(latest);
+      } catch (_) {}
+      throw const WardrobeProblem(
+        'Could not confirm the change. Review the wardrobe and try again.',
+      );
+    } finally {
+      await db.close();
+    }
+  }
+
+  @override
+  Future<WardrobeSnapshot> saveGarment(
+    ClothingItem item, {
+    bool edit = false,
+    Uint8List? photo,
+  }) => _change(
+    (s) => s.saveGarment(item, edit: edit, photo: photo),
+    uploads: {item.id: ?photo},
+  );
+  @override
+  Future<WardrobeSnapshot> deleteGarment(String id) =>
+      _change((s) => s.deleteGarment(id));
+  @override
+  Future<WardrobeSnapshot> saveOutfit(Outfit outfit, {bool edit = false}) =>
+      _change((s) => s.saveOutfit(outfit, edit: edit));
+  @override
+  Future<WardrobeSnapshot> deleteOutfit(String id) =>
+      _change((s) => s.deleteOutfit(id));
+  @override
+  Future<WardrobeSnapshot> wear(String id, DateTime day) =>
+      _change((s) => s.wear(id, day));
+  @override
+  Future<WardrobeSnapshot> schedule(
+    DateTime day,
+    String? outfitId, {
+    required String? expected,
+  }) => _change((s) => s.schedule(day, outfitId, expected: expected));
+  @override
+  Future<int> fillOpenDays(
+    DateTime start,
+    Map<String, OutfitWeather> forecast, {
+    StylePreferences preferences = const StylePreferences(),
+  }) =>
+      _change((s) => s.fillOpenDays(start, forecast, preferences: preferences));
+
+  @override
+  Future<Map<String, Object?>> readBackup() async {
+    final base = _current;
+    final photos = <String, String>{};
+    var size = 0;
+    for (final entry in base.media.entries) {
+      final bytes = await gateway.download(entry.value);
+      size += bytes.length;
+      if (size > 24 * 1024 * 1024) {
+        throw const WardrobeProblem('The wardrobe is too large to back up.');
+      }
+      photos[entry.key] = base64Encode(bytes);
+    }
+    return {'wardrobe': base.wardrobe.toMap(), 'photos': photos};
+  }
+
+  @override
+  Future<WardrobeSnapshot> restoreBackup(Map<String, Object?> backup) {
+    final uploads = <String, Uint8List>{};
+    return _change(
+      (s) async {
+        final next = await s.restoreBackup(backup);
+        for (final entry in Map<String, String>.from(
+          backup['photos'] as Map,
+        ).entries) {
+          uploads[entry.key] = base64Decode(entry.value);
+        }
+        return next;
+      },
+      uploads: uploads,
+      replacePhotos: true,
+    );
+  }
+}

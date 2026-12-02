@@ -1,0 +1,100 @@
+# 09 — Implementation Plan, Tasks and Acceptance Gates
+
+**Execution rule:** assign **one task or one small contiguous group** to a coding agent at a time; verify and commit between tasks. Every task should end with code, tests, and a short changed-files summary. Resist “build entire app” prompts.
+
+## Phase 0 — Runnable Flutter UI (FIRST)
+
+**Goal:** reproduces the visible information architecture with deterministic mock data and working navigation; no credentials required.
+
+- [x] **P0-01 Scaffold:** `flutter create`, app ID placeholder, Material 3 theme, Riverpod and go_router, bootstrap mock data mode. Add `README` run commands. **Accept:** clean `flutter run`, `flutter analyze`, `flutter test`.
+- [x] **P0-02 Design system:** implement tokens and shared widgets (`PrimaryButton`, `DatePill`, `ClothingTile`, `AppShell`, `EmptyState`). **Accept:** design tokens centralized, no layout overflow in widget tests.
+- [x] **P0-03 Navigation:** shell for 3 tabs + Add flow; route back and tab state preservation. **Accept:** each destination reachable; tab remains selected; Add doesn't duplicate nav bar.
+- [x] **P0-04 Home:** intro header, Today's Outfit, cutout previews, weather-demo label, date strip, detail navigation. **Accept:** selecting mock date updates displayed outfit; no fabricated live weather label.
+- [x] **P0-05 Calendar:** monthly grid, month navigation, item previews and '+' for empty dates, click date. **Accept:** November 2026 alignment verified and month navigation tested.
+- [x] **P0-06 Wardrobe:** two-column grid, search, first category filter, clothing details route, seed 10–16 pieces. **Accept:** search/filter/empty states covered by tests.
+- [x] **P0-07 Add:** reference intake layout, gallery/camera pickers or safe simulated flows, review draft route with editable fields (no fake AI claims). **Accept:** picker cancel/back clean; form validation works.
+- [x] **P0-08 QA:** screenshot/golden or manual reference comparison for 4 screens at narrow and normal widths, semantics/a11y pass, remove debug demo artifacts. **Accept:** no overflow, all taps work, tests green.
+
+**Gate 0:** A first-time reviewer can launch, view four screens, switch tabs, select dates, filter items, and initiate adding a clothing item entirely offline.
+
+Phase 0 verified on Flutter 3.47.9. Static analysis passed and all 16 automated tests passed. All four screens were reviewed in Chrome at [320 × 568](qa/phase-0-320.png) and [394 × 852](qa/phase-0-394.png) using local app assets. Widget tests also cover enlarged text and accessible control labels. Android and iOS device launch remain unverified on this host.
+
+## Phase 1 — Functional local wardrobe + outfits
+
+- [x] **P1-01 Local persistence:** replace in-memory data with local durable data for items/plans (choose simple appropriate local store, isolate behind repositories). Migration isn't required if this is explicitly demo-only, but document data reset behavior.
+- [x] **P1-02 Clothing CRUD:** create/edit/delete image+metadata, unique IDs, validation, deletion confirmations.
+- [x] **P1-03 Manual builder:** choose garments by slot, reject invalid combinations, save an outfit.
+- [x] **P1-04 Calendar planning:** assign outfit to local date, view/edit/remove; existing plan replacement requires confirmation.
+- [x] **P1-05 Wear tracking:** record worn on local day; show derived wear counts.
+- [x] **P1-06 Cost per wear:** store optional purchase price and currency, calculate against recorded wears, and read existing garments without a price.
+- [x] **P1-07 Local weather:** select a city in Settings, fetch its dated forecast, and show unavailable dates honestly. The preview uses Open-Meteo's non-commercial endpoint.
+- [x] **P1-08 Outfit rotation:** rank saved outfits against recent wears and plans, use forecast temperatures when available, and fill open dates in a 10-day window atomically.
+- [x] **P1-09 On-device cutouts:** remove plain contrasting backgrounds, preview the original and cutout, and save the selected image on confirmation.
+- [x] **P1-10 Encrypted transfer:** create password-protected wardrobe backup files and restore the wardrobe and photos in one transaction after confirmation.
+
+**Gate 1:** Add item → find it in Wardrobe → build complete outfit → schedule date → restart app → plan remains; deletion handles dependent plans safely.
+
+Phase 1 verification passed on Flutter 3.47.9 with 18 tests and clean static analysis. The tests cover the wardrobe-to-calendar workflow, confirmed cleanup, and database close and reopen. A browser smoke test imported a garment photo and verified that the image, wear record, and calendar plan persisted after reloading. Camera and photo-library behavior on physical Android and iOS devices remains unverified.
+
+P1-06 through P1-10 passed 26 automated tests and static analysis. Android debug and web builds succeeded. The Pixel 10 Pro preview showed a live Cairo forecast and opened the 10-day planner confirmation and Android backup file picker. A native file transfer between two devices and camera intake on physical devices remain manual QA.
+
+## Phase 2 — Auth + Supabase persistence
+
+- [x] **P2-01 Dev Supabase env:** setup auth, schema migration, private storage, RLS all user-owned tables.
+- [x] **P2-02 Sign-in/out and profile:** auth states, user preferences, error handling; demo mode remains possible for UI development.
+- [x] **P2-03 Repository adapters:** replace local backend with Supabase in `dev` build, preserve interfaces and use-case tests.
+- [x] **P2-04 Secure uploads:** original clothing images stored privately, signed display paths, orphan cleanup path.
+- [x] **P2-05 Two-user security tests:** user A must not read/write user B data/images, including via join tables.
+
+**Gate 2:** Authenticated data persists and is isolated between accounts; no provider secret in Dart.
+
+**Implementation verified locally, hosted gate pending (November 27, 2026).** The account build uses email/password auth, per-account preferences, a private bucket with short-lived signed reads, and revision-checked transactional wardrobe writes. The migration and two-account SQL checks passed on PGlite with local fixtures for auth and storage. The Flutter adapter and sign-in error handling passed automated tests. A migrated development Supabase service and two confirmed test users are needed for the live authentication, upload, signed download and second-session acceptance test. See the [account setup](../README.md#account-mode-and-development-backend).
+
+## Phase 3 — Weather + deterministic outfit intelligence
+
+- [x] **P3-01 Location/preferences:** user-selected city/timezone, styles, coverage preferences, comfort bias.
+- [x] **P3-02 Weather adapter:** current/forecast retrieval with status/error/stale handling and caching.
+- [x] **P3-03 Core recommendation engine:** eligible templates, hard constraints, color/weather/style/rotation scoring and reason codes.
+- [x] **P3-04 Home suggestions:** use actual wardrobe + weather when present, regenerate and explanation detail; gracefully handle no candidate.
+- [x] **P3-05 10-day scheduler:** fill empty dates, preserve manual choices, avoid repetition where possible; forecast gaps transparent.
+
+**Gate 3:** Recommendations are fully explainable and valid for owned garments; 10-day scheduling never invents weather or overwrites existing plans by default.
+
+**Gate 3 verified (November 27, 2026).** The engine builds outfits from owned pieces, explains scores, honors coverage, pins and exclusions, and rotates generated combinations across open local dates. Settings persist explicit style and time-zone choices. Fresh forecasts contribute to scoring and missing/stale forecasts use other inputs. The final Flutter suite passed all 38 tests and static analysis was clean. An Android debug APK was built. Device screenshots and hosted account acceptance remain outstanding.
+
+## Phase 4 — AI clothing intake
+
+- [ ] **P4-01 Job endpoint:** authenticated, authorized, idempotent image processing jobs with status/error tracking.
+- [ ] **P4-02 Background remover:** provider adapter, fallback and retry UX, normalized cutout and thumbnail.
+- [ ] **P4-03 Vision classifier:** category/subcategory/color/coverage/style guesses; apply taxonomy, user-confirmation required.
+- [ ] **P4-04 Finalize flow:** persist user-approved item, handle failed/duplicate/timeout uploads, cost/rate limits.
+
+**Gate 4:** Photo → background cutout → editable tags → saved wardrobe works, and provider failures do not block manual entry.
+
+## Phase 5 — Release readiness
+
+- [ ] **P5-01** Localization scaffolding + Arabic/RTL review; readable text scales.
+- [ ] **P5-02** Error analytics (privacy-conscious), performance/scroll optimization and media caching.
+- [ ] **P5-03** Account/data export/delete workflows, privacy disclosure for processing photos externally.
+- [ ] **P5-04** Build/release automation, icon/branding, real-device iOS+Android testing, app store permissions copy.
+  - [x] Ribbon hanger launcher icons for Android and iOS, plus web app icons and favicon.
+
+**Gate 5:** Security/privacy signoff, real-device QA, no debug credentials/assets, release candidate passes app distribution checks.
+
+## Risks to handle early
+
+| Risk | Mitigation |
+|---|---|
+| Images hard to reproduce from screenshots | Create original transparent clothing placeholders; defer production imagery |
+| AI produces wrong category | Editable suggestions; confidence or unknown state |
+| User has incomplete wardrobe | Eligible template validation and helpful missing-piece messages |
+| 10-day forecast unavailable | Explicit weather status per date and graceful fallback |
+| Slow/expensive inference | Upload job + server cache + rate limit; no blocking UI |
+| Supabase RLS cross-user leaks | Two-account integration tests before beta |
+| Overbuilding before UI resembles reference | Strict Phase 0 mock-first gate |
+
+## First 3 agent assignments
+
+1. **Start:** `prompts/01_BOOTSTRAP_UI.md` → P0-01 to P0-03 only.
+2. **Then:** ask agent for P0-04 and P0-05 from `docs/02_SCREEN_SPECS.md`.
+3. **Then:** ask agent for P0-06 and P0-07. Finish P0-08 before backend work.

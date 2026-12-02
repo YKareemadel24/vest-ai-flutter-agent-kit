@@ -1,0 +1,101 @@
+# AI Wardrobe
+
+A Flutter app with offline demo and private account modes for tracking your wardrobe, building outfits, and planning what to wear.
+
+## Run locally
+
+Use Flutter 3.47.9 stable (Dart 3.13.7) or a compatible SDK. From the project root:
+
+```sh
+flutter doctor
+flutter pub get
+flutter run
+```
+
+Select an Android device or iOS simulator with its platform toolchain installed. For the browser preview run `flutter run -d chrome --web-port=58473 --no-web-resources-cdn`. Reuse the same browser profile and port to see your saved data. Initial SDK and dependency setup requires internet access.
+
+The first launch seeds sample garments, outfits, and wear history. You can add a photo from your device or use a bundled sample, then edit the garment in Wardrobe. Build an outfit from Wardrobe or an open calendar date. Replacing or removing a scheduled outfit asks for confirmation. From a garment's details, select **Mark worn today** to add one record for the local date.
+
+Choose a **Weather city** in Settings to see Open-Meteo forecasts and use temperatures in outfit suggestions. In Calendar, **Fill 10 days** uses saved outfits to fill empty dates starting from the selected date. Add a purchase price when editing a garment to see **Cost per wear**. Photo intake can remove plain, contrasting backgrounds and lets you keep the original.
+
+Open **Settings → Wardrobe backup** to create a password-protected file or restore one. Restore replaces the wardrobe on that device after confirmation. The backup includes garments, photos, outfits, plans, and wear history.
+
+Sembast keeps garments, photos, outfits, calendar plans, and wear history in the app's local storage on mobile and in IndexedDB on the web. Clearing app storage or the browser's site data resets the wardrobe. Photos are resized to at most 1,000 pixels on the longest side. Deleting a garment also removes its wear history and any outfits and plans that use it. To change the category of a garment used in an outfit, first edit or delete that outfit.
+
+Run `dart format .`, `flutter analyze`, and `flutter test` for verification. The Phase 0 visual review covers the original four screens at [320 × 568](docs/qa/phase-0-320.png) and [394 × 852](docs/qa/phase-0-394.png). The twelve original demo cutouts in `assets/demo/` were generated for this project.
+
+## Account mode and development backend
+
+The default build opens the existing offline wardrobe. Account mode starts with an empty, private wardrobe. To move existing items, create an encrypted backup in demo mode and explicitly restore it in the account. Restore replaces that account's wardrobe on every device.
+
+For a disposable local backend, run `supabase start` with Docker available in the project root. The CLI applies the versioned migrations. For a hosted development project, apply `supabase/migrations/202611270001_wardrobe.sql` to a fresh project and enable email/password authentication. Use the project's URL and **public publishable key** to start the app:
+
+```sh
+flutter run --dart-define=APP_ENV=dev --dart-define=SUPABASE_URL=<development-url> --dart-define=SUPABASE_PUBLISHABLE_KEY=<public-key>
+```
+
+Use a development URL reachable from the target device. Create an account, confirm its email, and sign in. Cloud data and selected photo uploads are protected by database/storage ownership policies and transport encryption. Only the manual backup is encrypted with a user-held password. Account mode requires a connection to open and write the wardrobe. Restart to fetch changes from other devices. Concurrent writes are checked against the last loaded revision. Orphaned uploads older than one day are collected on a subsequent account launch.
+
+Run the transactional assertions in `supabase/tests/ownership.sql` as postgres in a disposable migrated development database. To verify real email sessions, short-lived signed URLs and private storage, use two dedicated confirmed accounts (account A must be empty). Put SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TEST_EMAIL_A, TEST_PASSWORD_A, TEST_EMAIL_B and TEST_PASSWORD_B in a private JSON file outside the repository, then run:
+
+```sh
+flutter test tool/cloud_acceptance_test.dart --dart-define-from-file=<private-test-config.json>
+```
+
+## Outfit suggestions
+
+In Settings choose styling, coverage, colors, comfort and time zone. On Home, select **Suggest an outfit** to combine owned pieces and inspect why they were selected. Pin a piece or swap it before saving. Calendar fills available dates in a ten-day window and preserves existing plans. Missing or stale forecasts use weather-independent scoring.
+
+## What is grounded in the supplied reference
+
+- **Home:** “Today's Outfit”, weather-dependent subtitle, outfit composition, week date selector, detail link, bottom navigation.
+- **Calendar:** monthly grid with clothing previews or add indicators and month navigation.
+- **Wardrobe:** two-column item grid, images, labels/descriptions, wear counts, small color indicators, search and filter controls.
+- **Add Clothing Item:** camera frame, Take Photo and Choose from Photos actions.
+- **Creator's description:** AI considers owned items, temperature including future days, color harmony, established outfits/trends; support for men, women and hijab/modest styles; basics library; camera/gallery with automatic background removal and categorization; manual outfits, AI suggestions and 10-day scheduling.
+
+Everything else is a **proposed implementation decision**, not a feature verified from a running app. Brand/logo, original clothing imagery, exact icons, proprietary AI prompts, backend, transitions and other hidden screens are **not available** from the screenshots.
+
+## Proposed technology choices
+
+| Concern | Decision | Why |
+|---|---|---|
+| App | Flutter + Dart + Material 3 | One iOS/Android app, custom pixel-aligned UI |
+| State | Riverpod | Clear testable providers |
+| Routing | go_router | Explicit tab and nested routes |
+| Networking | Dio | HTTP + interceptors |
+| Image picking | image_picker | Camera/gallery MVP |
+| Data | Supabase Auth + Postgres + Storage | Managed user data and image storage |
+| Server-side processing | Supabase Edge Functions | Keep AI/provider keys off devices |
+| Weather | Swappable `WeatherRepository` | Provider-specific forecast availability varies |
+| AI | **Deterministic scoring first**, external vision later | Shippable MVP, explainable recommendations |
+| Local data | Sembast with sample starter data | Offline wardrobe, outfits, scheduling, and wear history |
+
+Don't pin dependency versions in this kit: use compatible current stable releases and let the agent record the resolved versions in the Flutter lockfile. If an API changes, prefer vendor docs and adjust the implementation without changing product behavior.
+
+## Reading order
+
+1. [`AGENTS.md`](AGENTS.md) — instructions for any coding agent.
+2. [`docs/01_PRODUCT_SPEC.md`](docs/01_PRODUCT_SPEC.md) — product scope, users, behaviors, constraints.
+3. [`docs/02_SCREEN_SPECS.md`](docs/02_SCREEN_SPECS.md) — screen-by-screen UI and interactions.
+4. [`docs/03_DESIGN_SYSTEM.md`](docs/03_DESIGN_SYSTEM.md) — visual tokens and responsiveness.
+5. [`docs/04_ARCHITECTURE.md`](docs/04_ARCHITECTURE.md) — code organization and boundaries.
+6. [`docs/05_DATA_MODEL.md`](docs/05_DATA_MODEL.md) — entity definitions and database plan.
+7. [`docs/06_RECOMMENDATION_ENGINE.md`](docs/06_RECOMMENDATION_ENGINE.md) — outfit selection and 10-day scheduling.
+8. [`docs/07_IMAGE_PIPELINE.md`](docs/07_IMAGE_PIPELINE.md) — photo → background removal → confirmation.
+9. [`docs/08_API_CONTRACTS.md`](docs/08_API_CONTRACTS.md) — server contracts and failure cases.
+10. [`docs/09_IMPLEMENTATION_PLAN.md`](docs/09_IMPLEMENTATION_PLAN.md) — sequential tasks, acceptance gates.
+11. [`docs/10_TESTING_AND_SECURITY.md`](docs/10_TESTING_AND_SECURITY.md) — QA, privacy and nonfunctional goals.
+12. [`docs/11_DECISIONS_AND_OPEN_QUESTIONS.md`](docs/11_DECISIONS_AND_OPEN_QUESTIONS.md) — assumptions to resolve as you build.
+
+## Phase 0 definition of done
+
+The first deliverable is a **running Flutter app with the four reference screens, navigation and deterministic mock data**, not a live AI product. Screens should load without a backend, support key taps, and have widget tests. External services and authentication come later.
+
+## Reference images
+
+`reference_images/01_home.png`, `02_calendar.png`, `03_wardrobe.png`, `04_add_clothing.png` are copies of the screenshots provided in the conversation for private implementation reference. They are **not licensed product assets**; do not ship them or extract/redistribute original app clothing images, brand mark, or UI as bundled app assets. Replace with your own images and branding before distribution.
+
+## Project naming
+
+Working package/product name: **AI Wardrobe**. Use your own final app name, icon and product identity. Visual style may be inspired by the reference; avoid shipping the original brand as your own.
