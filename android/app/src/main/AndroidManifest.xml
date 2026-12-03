@@ -25,6 +25,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
             <!-- Supabase email confirmation links land here
                  (aiwardrobe://login-callback) so sign-in completes in the app. -->
             <intent-filter>

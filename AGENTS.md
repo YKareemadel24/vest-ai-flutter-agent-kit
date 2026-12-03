@@ -108,4 +108,6 @@ Return only:
 - The main agent reviews all changes.
 - Run flutter analyze and relevant tests.
 - Update the task status after verification.
+- The main agent publishes every completed project update to this app's GitHub repository on `origin`. After verification, review the diff, stage only the task's files, commit with a descriptive message, and push the current branch before reporting completion.
+- Verify that the remote branch contains the commit and include its GitHub link in the completion report. If the push fails, preserve the local commit and report the blocker. Never force-push.
 - Do not continue automatically to the next phase.

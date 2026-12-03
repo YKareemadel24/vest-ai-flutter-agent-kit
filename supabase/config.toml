@@ -21,9 +21,14 @@ file_size_limit = "5MiB"
 [auth]
 enabled = true
 site_url = "http://localhost:58473"
+additional_redirect_urls = ["aiwardrobe://login-callback"]
 enable_signup = true
 
 [auth.email]
 enable_signup = true
 enable_confirmations = true
 
+[auth.external.google]
+enabled = false
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"

@@ -34,6 +34,10 @@ For a disposable local backend, run `supabase start` with Docker available in th
 flutter run --dart-define=APP_ENV=dev --dart-define=SUPABASE_URL=<development-url> --dart-define=SUPABASE_PUBLISHABLE_KEY=<public-key>
 ```
 
+For Google sign-in, enable Google in Supabase Auth and enter the Google web OAuth client ID and secret there. Register the Supabase provider callback URL shown in the dashboard as an authorized redirect URI in Google Cloud. For local Supabase, enable `[auth.external.google]` in `supabase/config.toml`, supply the two environment variables named there, and restart the local stack.
+
+Allow `aiwardrobe://login-callback` in Supabase Auth's redirect URLs for mobile and the deployed app URL for web. Configure email delivery and keep the recovery email template's confirmation link. Open reset links on the same device and browser or app that requested them so Supabase can complete the PKCE exchange.
+
 Use a development URL reachable from the target device. Create an account, confirm its email, and sign in. Cloud data and selected photo uploads are protected by database/storage ownership policies and transport encryption. Only the manual backup is encrypted with a user-held password. Account mode requires a connection to open and write the wardrobe. Restart to fetch changes from other devices. Concurrent writes are checked against the last loaded revision. Orphaned uploads older than one day are collected on a subsequent account launch.
 
 Run the transactional assertions in `supabase/tests/ownership.sql` as postgres in a disposable migrated development database. To verify real email sessions, short-lived signed URLs and private storage, use two dedicated confirmed accounts (account A must be empty). Put SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TEST_EMAIL_A, TEST_PASSWORD_A, TEST_EMAIL_B and TEST_PASSWORD_B in a private JSON file outside the repository, then run:

@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme.dart';
+import 'studio_minimal_login.dart';
 import '../../data/cloud_wardrobe.dart';
 import '../../data/wardrobe_providers.dart';
 import '../weather/preference_store.dart';
@@ -70,7 +73,7 @@ class CloudPreferenceStore implements PreferenceStore {
   }
 }
 
-class CloudSessionGate extends StatelessWidget {
+class CloudSessionGate extends StatefulWidget {
   const CloudSessionGate({
     super.key,
     required this.client,
@@ -79,19 +82,68 @@ class CloudSessionGate extends StatelessWidget {
   final SupabaseClient client;
   final Widget child;
   @override
-  Widget build(BuildContext context) => StreamBuilder<AuthState>(
-    stream: client.auth.onAuthStateChange,
-    builder: (_, state) {
-      final user = client.auth.currentUser;
-      if (user == null) return MaterialApp(home: SignInScreen(client: client));
-      return _AccountScope(
-        key: ValueKey(user.id),
-        client: client,
-        owner: user.id,
-        child: child,
+  State<CloudSessionGate> createState() => _CloudSessionGateState();
+}
+
+class _CloudSessionGateState extends State<CloudSessionGate> {
+  late final StreamSubscription<AuthState> subscription;
+  String? recoveryOwner;
+  String? linkError;
+
+  @override
+  void initState() {
+    super.initState();
+    subscription = widget.client.auth.onAuthStateChange.listen(
+      (state) {
+        setState(() {
+          final owner = state.session?.user.id;
+          if (state.event == AuthChangeEvent.passwordRecovery) {
+            recoveryOwner = owner;
+          } else if (recoveryOwner != owner ||
+              state.event == AuthChangeEvent.signedOut) {
+            recoveryOwner = null;
+          }
+          linkError = null;
+        });
+      },
+      onError: (Object error) {
+        setState(
+          () => linkError = 'This account link could not be opened. Try signing in or request a fresh link.',
+        );
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    subscription.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final client = widget.client;
+    final user = client.auth.currentUser;
+    if (user == null || recoveryOwner == user.id) {
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: SignInScreen(
+          key: ValueKey(recoveryOwner),
+          client: client,
+          linkError: linkError,
+          onRecovered: recoveryOwner == null
+              ? null
+              : () => setState(() => recoveryOwner = null),
+        ),
       );
-    },
-  );
+    }
+    return _AccountScope(
+      key: ValueKey(user.id),
+      client: client,
+      owner: user.id,
+      child: widget.child,
+    );
+  }
 }
 
 // Recreate the entire Riverpod graph on identity changes so routes, pending
@@ -179,24 +231,29 @@ class AccountTile extends ConsumerWidget {
   }
 }
 
+enum _AccountForm { login, signup, requestReset, newPassword }
+
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key, required this.client});
+  const SignInScreen({
+    super.key,
+    required this.client,
+    this.onRecovered,
+    this.linkError,
+  });
   final SupabaseClient client;
+  final VoidCallback? onRecovered;
+  final String? linkError;
   @override
   State<SignInScreen> createState() => _SignInScreenState();
 }
 
 class _SignInScreenState extends State<SignInScreen> {
-  // Must match the deep link registered in AndroidManifest.xml / Info.plist
-  // and be allow-listed under Supabase Auth → URL Configuration → Redirect
-  // URLs, otherwise confirmation emails still point at the project's default
-  // Site URL (e.g. http://localhost:3000).
-  static const _loginRedirectUrl = 'aiwardrobe://login-callback';
-
   final email = TextEditingController(), password = TextEditingController();
-  bool busy = false, create = false, obscurePassword = true;
-  String? error, info;
-  String? pendingConfirmationEmail;
+  late var form = widget.onRecovered == null
+      ? _AccountForm.login
+      : _AccountForm.newPassword;
+  bool busy = false, obscurePassword = true;
+  String? error, info, pendingConfirmationEmail;
 
   @override
   void dispose() {
@@ -205,10 +262,18 @@ class _SignInScreenState extends State<SignInScreen> {
     super.dispose();
   }
 
-  /// Confirmation links must land back in the app so the session is captured
-  /// on device instead of opening a dead browser page.
-  String get emailRedirectTo =>
-      kIsWeb ? Uri.base.toString() : _loginRedirectUrl;
+  String get emailRedirectTo => kIsWeb
+      ? Uri.base.resolve(Uri.base.path).toString()
+      : 'aiwardrobe://login-callback';
+
+  void showForm(_AccountForm next) {
+    setState(() {
+      form = next;
+      password.clear();
+      obscurePassword = true;
+      error = info = pendingConfirmationEmail = null;
+    });
+  }
 
   String describeAuthError(AuthException e) {
     switch (e.code) {
@@ -231,39 +296,14 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
-  Future<void> submit() async {
-    final address = email.text.trim();
-    if (address.isEmpty || password.text.isEmpty) {
-      setState(() {
-        error = 'Enter your email and password.';
-        info = null;
-      });
-      return;
-    }
+  Future<void> run(Future<void> Function() action) async {
+    if (busy) return;
     setState(() {
       busy = true;
-      error = null;
-      info = null;
+      error = info = null;
     });
     try {
-      if (create) {
-        final response = await widget.client.auth.signUp(
-          email: address,
-          password: password.text,
-          emailRedirectTo: emailRedirectTo,
-        );
-        if (mounted && response.session == null) {
-          setState(() {
-            pendingConfirmationEmail = address;
-            info = 'Check $address for a confirmation link, then sign in here.';
-          });
-        }
-      } else {
-        await widget.client.auth.signInWithPassword(
-          email: address,
-          password: password.text,
-        );
-      }
+      await action();
     } on AuthException catch (e) {
       if (mounted) setState(() => error = describeAuthError(e));
     } catch (_) {
@@ -277,40 +317,96 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
-  Future<void> resendConfirmation() async {
-    final address = pendingConfirmationEmail;
-    if (address == null) return;
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      await widget.client.auth.resend(
-        type: OtpType.signup,
-        email: address,
-        emailRedirectTo: emailRedirectTo,
-      );
-      if (mounted) {
-        setState(() => info = 'Confirmation email sent again to $address.');
-      }
-    } on AuthException catch (e) {
-      if (mounted) setState(() => error = describeAuthError(e));
-    } catch (_) {
+  Future<void> submit() => run(() async {
+    final auth = widget.client.auth;
+    final address = email.text.trim();
+    if (form != _AccountForm.newPassword &&
+        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(address)) {
+      throw const AuthException('Enter a valid email address.');
+    }
+    if (form == _AccountForm.requestReset) {
+      await auth.resetPasswordForEmail(address, redirectTo: emailRedirectTo);
       if (mounted) {
         setState(
-          () => error = 'Could not reach the account service. Try again.',
+          () => info =
+              'If an account exists for $address, check your email. Open the reset link on this device.',
         );
       }
-    } finally {
-      if (mounted) setState(() => busy = false);
+      return;
     }
-  }
+    if (password.text.length < 8) {
+      throw const AuthException('Use at least 8 characters for your password.');
+    }
+    if (form == _AccountForm.newPassword) {
+      await auth.updateUser(UserAttributes(password: password.text));
+      if (mounted) widget.onRecovered!();
+      return;
+    }
+    final response = await auth.signUp(
+      email: address,
+      password: password.text,
+      emailRedirectTo: emailRedirectTo,
+    );
+    if (mounted && response.session == null) {
+      setState(() {
+        pendingConfirmationEmail = address;
+        info = 'Check $address for a confirmation link, then sign in here.';
+      });
+    }
+  });
+
+  Future<void> resendConfirmation() => run(() async {
+    final address = pendingConfirmationEmail!;
+    await widget.client.auth.resend(
+      type: OtpType.signup,
+      email: address,
+      emailRedirectTo: emailRedirectTo,
+    );
+    if (mounted) {
+      setState(() => info = 'Confirmation email sent again to $address.');
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    if (form == _AccountForm.login) {
+      return StudioMinimalLogin(
+        isSubmitting: busy,
+        errorText: error ?? widget.linkError,
+        onSignIn: (address, secret) => run(() async {
+          await widget.client.auth.signInWithPassword(
+            email: address,
+            password: secret,
+          );
+        }),
+        onGoogle: () => run(() async {
+          final opened = await widget.client.auth.signInWithOAuth(
+            OAuthProvider.google,
+            redirectTo: emailRedirectTo,
+          );
+          if (!opened) {
+            throw const AuthException(
+              'Could not open Google sign-in. Try again.',
+            );
+          }
+        }),
+        onForgotPassword: (address) {
+          email.text = address;
+          showForm(_AccountForm.requestReset);
+        },
+        onCreateAccount: () => showForm(_AccountForm.signup),
+      );
+    }
+    final resetting = form == _AccountForm.requestReset;
+    final updating = form == _AccountForm.newPassword;
+    final title = resetting
+        ? 'Reset your password'
+        : updating
+        ? 'Choose a new password'
+        : 'Create your account';
     return Scaffold(
-      appBar: AppBar(title: const Text('AI Wardrobe')),
+      backgroundColor: const Color(0xFFFFFBF6),
+      appBar: AppBar(title: const Text('Vest AI')),
       body: SafeArea(
         child: AutofillGroup(
           child: ListView(
@@ -319,54 +415,46 @@ class _SignInScreenState extends State<SignInScreen> {
               Semantics(
                 header: true,
                 child: Text(
-                  create ? 'Create your account' : 'Welcome back',
-                  style: theme.textTheme.headlineSmall,
+                  title,
+                  style: Theme.of(context).textTheme.headlineSmall,
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                create
-                    ? 'Save garments, plan outfits and get daily suggestions across your devices.'
-                    : 'Sign in to reach the wardrobe saved in this account.',
-                style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 24),
-              TextField(
-                controller: email,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  prefixIcon: Icon(Icons.alternate_email_outlined),
+              if (!updating)
+                TextField(
+                  controller: email,
+                  readOnly: busy,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  textInputAction: resetting
+                      ? TextInputAction.done
+                      : TextInputAction.next,
+                  onSubmitted: resetting ? (_) => submit() : null,
+                  decoration: const InputDecoration(labelText: 'Email'),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: password,
-                obscureText: obscurePassword,
-                autofillHints: [
-                  create ? AutofillHints.newPassword : AutofillHints.password,
-                ],
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => submit(),
-                decoration: InputDecoration(
-                  labelText: create ? 'Password (8+ characters)' : 'Password',
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  suffixIcon: IconButton(
-                    onPressed: () =>
-                        setState(() => obscurePassword = !obscurePassword),
-                    icon: Icon(
-                      obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+              if (!resetting)
+                TextField(
+                  controller: password,
+                  readOnly: busy,
+                  obscureText: obscurePassword,
+                  autofillHints: const [AutofillHints.newPassword],
+                  onSubmitted: (_) => submit(),
+                  decoration: InputDecoration(
+                    labelText: 'Password (8+ characters)',
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          setState(() => obscurePassword = !obscurePassword),
+                      tooltip: obscurePassword
+                          ? 'Show password'
+                          : 'Hide password',
+                      icon: Icon(
+                        obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
                     ),
-                    tooltip: obscurePassword
-                        ? 'Show password'
-                        : 'Hide password',
                   ),
                 ),
-              ),
               if (error != null) ...[
                 const SizedBox(height: 16),
                 _MessageBanner.error(message: error!),
@@ -393,20 +481,19 @@ class _SignInScreenState extends State<SignInScreen> {
                           semanticsLabel: 'Working',
                         ),
                       )
-                    : Text(create ? 'Create account' : 'Sign in'),
+                    : Text(
+                        resetting
+                            ? 'Send reset link'
+                            : updating
+                            ? 'Save new password'
+                            : 'Create account',
+                      ),
               ),
-              TextButton(
-                onPressed: busy
-                    ? null
-                    : () => setState(() {
-                        create = !create;
-                        error = null;
-                        info = null;
-                      }),
-                child: Text(
-                  create ? 'Use existing account' : 'Create an account',
+              if (!updating)
+                TextButton(
+                  onPressed: busy ? null : () => showForm(_AccountForm.login),
+                  child: const Text('Back to sign in'),
                 ),
-              ),
             ],
           ),
         ),

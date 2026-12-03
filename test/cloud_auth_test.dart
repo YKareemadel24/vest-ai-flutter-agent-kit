@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:ai_wardrobe_app/features/auth/cloud_account.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -24,6 +27,7 @@ void main() {
   var requests = 0;
   late SupabaseClient api;
   setUp(() {
+    requests = 0;
     api = SupabaseClient(
       'https://wardrobe.invalid',
       'test-public-key',
@@ -48,10 +52,13 @@ void main() {
   testWidgets('account form handles missing input and a rejected sign-in', (
     tester,
   ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(500, 1200);
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home: SignInScreen(client: api)));
     await tester.tap(find.text('Sign in'));
     await tester.pump();
-    expect(find.text('Enter your email and password.'), findsOneWidget);
+    expect(find.text('Enter your email.'), findsOneWidget);
     expect(requests, 0);
     await tester.enterText(find.byType(TextField).first, 'person@example.test');
     await tester.enterText(find.byType(TextField).last, 'example password');
@@ -59,9 +66,108 @@ void main() {
     await tester.pumpAndSettle();
     expect(requests, 1);
     expect(find.text('Email or password is incorrect.'), findsOneWidget);
-    await tester.tap(find.text('Create an account'));
+    await tester.tap(find.text('Create account'));
     await tester.pump();
-    expect(find.text('Create account'), findsOneWidget);
+    expect(find.text('Create your account'), findsOneWidget);
+  });
+
+  testWidgets('Google action opens the Supabase Google authorization URL', (
+    tester,
+  ) async {
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    Uri? opened;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      opened = Uri.parse(call.arguments['url'] as String);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(MaterialApp(home: SignInScreen(client: api)));
+    final button = find.text('Continue with Google');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(opened?.path, '/auth/v1/authorize');
+    expect(opened?.queryParameters['provider'], 'google');
+    expect(
+      opened?.queryParameters['redirect_to'],
+      'aiwardrobe://login-callback',
+    );
+    expect(opened?.queryParameters['code_challenge'], isNotEmpty);
+  });
+
+  testWidgets('reset email and recovered session lead to a password update', (
+    tester,
+  ) async {
+    const user = {
+      'id': 'account',
+      'aud': 'authenticated',
+      'app_metadata': {},
+      'user_metadata': {},
+    };
+    final paths = <String>[];
+    final client = SupabaseClient(
+      'https://wardrobe.invalid',
+      'public-key',
+      authOptions: AuthClientOptions(
+        pkceAsyncStorage: _MemoryPkceStorage(),
+        autoRefreshToken: false,
+      ),
+      httpClient: MockClient((request) async {
+        paths.add(request.url.path);
+        Object result = {};
+        switch (request.url.path) {
+          case '/auth/v1/recover':
+            expect(
+              request.url.queryParameters['redirect_to'],
+              'aiwardrobe://login-callback',
+            );
+            expect(jsonDecode(request.body)['email'], 'person@example.test');
+          case '/auth/v1/verify':
+            result = {
+              'access_token': 'test',
+              'refresh_token': 'refresh',
+              'token_type': 'bearer',
+              'expires_in': 3600,
+              'user': user,
+            };
+          case '/auth/v1/user':
+            expect(request.method, 'PUT');
+            expect(jsonDecode(request.body)['password'], 'updated secret');
+            result = user;
+        }
+        return http.Response(
+          jsonEncode(result),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    await tester.pumpWidget(
+      CloudSessionGate(
+        client: client,
+        child: const MaterialApp(home: Text('Wardrobe open')),
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, 'person@example.test');
+    await tester.ensureVisible(find.text('Forgot password?'));
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send reset link'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('check your email'), findsOneWidget);
+    await client.auth.verifyOTP(
+      type: OtpType.recovery,
+      tokenHash: 'test-recovery',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a new password'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'updated secret');
+    await tester.tap(find.text('Save new password'));
+    await tester.pumpAndSettle();
+    expect(paths, ['/auth/v1/recover', '/auth/v1/verify', '/auth/v1/user']);
+    expect(find.text('Wardrobe open'), findsOneWidget);
   });
 
   testWidgets('sign-up redirects confirmation email into the app deep link', (
@@ -100,8 +206,11 @@ void main() {
     // No client.dispose() here: it awaits isolate teardown that can never
     // complete inside flutter_test's fake-async zone (hangs the test). The
     // mock client is discarded when the test process exits.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(500, 1200);
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home: SignInScreen(client: client)));
-    await tester.tap(find.text('Create an account'));
+    await tester.tap(find.text('Create account'));
     await tester.pump();
     await tester.enterText(find.byType(TextField).first, 'person@example.test');
     await tester.enterText(find.byType(TextField).last, 'example password');
