@@ -63,6 +63,7 @@ void main() {
     tester.view.physicalSize = const Size(500, 1200);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home: SignInScreen(client: api)));
+    expect(find.text('Sample 23°C'), findsOneWidget);
     await tester.tap(find.text('Sign in'));
     await tester.pump();
     expect(find.text('Enter your email.'), findsOneWidget);

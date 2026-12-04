@@ -452,7 +452,7 @@ class _SampleTemperature extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Icon(Icons.wb_sunny_outlined, size: 15, color: _accent),
-          Text('23°C', style: TextStyle(color: _ink, fontSize: 13)),
+          Text('Sample 23°C', style: TextStyle(color: _ink, fontSize: 13)),
         ],
       ),
     ),
