@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/widgets.dart';
+import '../features/auth/account_screen.dart';
 import '../features/auth/cloud_account.dart';
 import '../features/backup/presentation/wardrobe_backup_screen.dart';
 import '../features/calendar/presentation/calendar_screen.dart';
@@ -127,6 +128,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ),
         routes: [
+          GoRoute(path: 'account', builder: (_, _) => const AccountScreen()),
           GoRoute(
             path: 'backup',
             builder: (_, _) => const WardrobeBackupScreen(),

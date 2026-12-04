@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../features/recommendations/outfit_engine.dart';
 import '../features/weather/style_preferences_model.dart';
 import 'demo.dart';
+import 'wardrobe_sync.dart';
 
 String localDay(DateTime day) => day.toIso8601String().split('T').first;
 
@@ -262,7 +263,11 @@ class WardrobeSnapshot implements WardrobeRepository, OutfitRepository {
 
 abstract interface class WardrobeStorage {
   Future<WardrobeSnapshot> initialize(DateTime today);
+
+  /// Re-reads storage so another device's committed changes become visible.
+  Future<void> refresh();
   Stream<WardrobeSnapshot> watch();
+  Stream<SyncStatus> get syncStatus;
   Stream<Uint8List?> watchPhoto(String id);
   Future<Map<String, Object?>> readBackup();
   Future<WardrobeSnapshot> restoreBackup(Map<String, Object?> backup);
@@ -326,6 +331,12 @@ class LocalWardrobe implements WardrobeStorage {
         await _state.put(transaction, workspace.toMap());
         return workspace;
       });
+
+  @override
+  Stream<SyncStatus> get syncStatus => Stream.value(const SyncStatus.local());
+
+  @override
+  Future<void> refresh() async {}
 
   @override
   Stream<WardrobeSnapshot> watch() => _state

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:ai_wardrobe_app/data/cloud_wardrobe.dart';
 import 'package:ai_wardrobe_app/data/demo.dart';
 import 'package:ai_wardrobe_app/data/local_wardrobe.dart';
+import 'package:ai_wardrobe_app/data/wardrobe_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class MemoryGateway implements WardrobeGateway {
@@ -13,8 +14,13 @@ class MemoryGateway implements WardrobeGateway {
   );
   final photos = <String, Uint8List>{};
   int serial = 0;
+  bool failReads = false;
   @override
-  Future<CloudState> read() async => state;
+  Future<CloudState> read() async {
+    if (failReads) throw StateError('offline');
+    return state;
+  }
+
   @override
   Future<int> commit(
     int revision,
@@ -95,5 +101,48 @@ void main() {
     await repo.deleteGarment(item.id);
     expect(gateway.photos, isEmpty);
     expect(await repo.watchPhoto(item.id).first, isNull);
+  });
+
+  test(
+    'refresh loads another device revision and reports sync state',
+    () async {
+      final gateway = MemoryGateway();
+      final repo = CloudWardrobe(gateway);
+      addTearDown(repo.dispose);
+      final date = DateTime(2026, 11, 27);
+      await repo.initialize(date);
+      final statuses = <SyncStatus>[];
+      final subscription = repo.syncStatus.listen(statuses.add);
+      addTearDown(subscription.cancel);
+      final shirt = const DemoWardrobe().items.first;
+
+      gateway.state = (
+        revision: 1,
+        wardrobe: WardrobeSnapshot([shirt], [], {}, {}),
+        media: {},
+      );
+      await repo.refresh();
+      await Future<void>.delayed(Duration.zero);
+
+      expect((await repo.watch().first).items.single.id, shirt.id);
+      expect(statuses.first, isA<SyncStatus>());
+      expect(statuses.any((status) => status.isSyncing), isTrue);
+      expect(statuses.last.phase, SyncPhase.idle);
+      expect(statuses.last.lastSyncedAt, isNotNull);
+    },
+  );
+
+  test('a failed refresh keeps the wardrobe and reports the problem', () async {
+    final gateway = MemoryGateway();
+    final repo = CloudWardrobe(gateway);
+    addTearDown(repo.dispose);
+    await repo.initialize(DateTime(2026, 11, 27));
+    gateway.failReads = true;
+
+    await expectLater(repo.refresh(), throwsA(isA<WardrobeProblem>()));
+    expect((await repo.watch().first).items, isEmpty);
+    final status = await repo.syncStatus.first;
+    expect(status.phase, SyncPhase.failed);
+    expect(status.message, contains('Could not refresh'));
   });
 }

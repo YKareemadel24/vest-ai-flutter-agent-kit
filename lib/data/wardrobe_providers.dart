@@ -6,6 +6,7 @@ import 'package:sembast_web/sembast_web.dart';
 
 import 'demo.dart';
 import 'local_wardrobe.dart';
+import 'wardrobe_sync.dart';
 
 final clockProvider = Provider<DateTime Function()>((_) => DateTime.now);
 final todayProvider = Provider<DateTime>((ref) {
@@ -40,6 +41,10 @@ final localRepositoryProvider = FutureProvider<WardrobeStorage>((ref) async {
 final wardrobeSnapshotProvider = StreamProvider<WardrobeSnapshot>((ref) async* {
   final repository = await ref.watch(localRepositoryProvider.future);
   yield* repository.watch();
+});
+final syncStatusProvider = StreamProvider<SyncStatus>((ref) async* {
+  final repository = await ref.watch(localRepositoryProvider.future);
+  yield* repository.syncStatus;
 });
 final wardrobeProvider = Provider<List<ClothingItem>>(
   (ref) => ref.watch(wardrobeSnapshotProvider).value?.items ?? const [],

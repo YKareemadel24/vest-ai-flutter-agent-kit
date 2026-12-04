@@ -3,13 +3,17 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme.dart';
 import 'studio_minimal_login.dart';
 import '../../data/cloud_wardrobe.dart';
 import '../../data/wardrobe_providers.dart';
+import '../../data/wardrobe_sync.dart';
 import '../weather/preference_store.dart';
+import 'account_deletion.dart';
+import 'sync_description.dart';
 
 final cloudAccountProvider = Provider<SupabaseClient?>((_) => null);
 
@@ -54,6 +58,14 @@ class CloudPreferenceStore implements PreferenceStore {
       signal.removeListener(load);
     };
   });
+  @override
+  Future<void> refresh() async {
+    if (_closed) return;
+    for (final signal in _events.values) {
+      signal.value++;
+    }
+  }
+
   @override
   Future<void> write(String key, Map<String, dynamic>? value) async {
     if (value == null) {
@@ -182,6 +194,9 @@ class _AccountScopeState extends State<_AccountScope> {
         ref.onDispose(store.dispose);
         return store;
       }),
+      accountDeletionProvider.overrideWithValue(
+        SupabaseAccountDeletion(widget.client),
+      ),
     ],
   );
   @override
@@ -209,24 +224,13 @@ class AccountTile extends ConsumerWidget {
         ),
       );
     }
+    final status = ref.watch(syncStatusProvider).value;
     return ListTile(
       leading: const Icon(Icons.account_circle_outlined),
       title: Text(client.auth.currentUser?.email ?? 'Wardrobe account'),
-      subtitle: const Text('Private account wardrobe'),
-      trailing: TextButton(
-        onPressed: () async {
-          try {
-            await client.auth.signOut(scope: SignOutScope.local);
-          } catch (_) {
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Could not sign out. Try again.')),
-              );
-            }
-          }
-        },
-        child: const Text('Sign out'),
-      ),
+      subtitle: Text(syncDescription(status ?? const SyncStatus.idle(null))),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => context.push('/settings/account'),
     );
   }
 }
@@ -410,6 +414,11 @@ class _SignInScreenState extends State<SignInScreen> {
           final opened = await widget.client.auth.signInWithOAuth(
             OAuthProvider.google,
             redirectTo: emailRedirectTo,
+            // In-app browsers cannot follow a custom-scheme redirect, so the
+            // Google consent page must open in the system browser.
+            authScreenLaunchMode: kIsWeb
+                ? LaunchMode.platformDefault
+                : LaunchMode.externalApplication,
           );
           if (!opened) {
             throw const AuthException(

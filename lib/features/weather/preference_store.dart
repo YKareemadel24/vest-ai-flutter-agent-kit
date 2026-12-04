@@ -5,6 +5,9 @@ import '../../data/wardrobe_providers.dart';
 
 abstract interface class PreferenceStore {
   Stream<Map<String, dynamic>?> watch(String key);
+
+  /// Re-reads watched keys so another device's preferences become visible.
+  Future<void> refresh();
   Future<void> write(String key, Map<String, dynamic>? value);
 }
 
@@ -18,6 +21,9 @@ class LocalPreferenceStore implements PreferenceStore {
       .record(key)
       .onSnapshot(database)
       .map((snapshot) => snapshot?.value);
+
+  @override
+  Future<void> refresh() async {}
 
   @override
   Future<void> write(String key, Map<String, dynamic>? value) async {

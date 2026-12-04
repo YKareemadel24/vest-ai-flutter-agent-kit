@@ -29,6 +29,12 @@ enable_signup = true
 enable_confirmations = true
 
 [auth.external.google]
-enabled = false
+# Supply these two variables before `supabase start`, then restart the stack:
+#   SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID
+#   SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET
+enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+
+[functions.delete-account]
+verify_jwt = true

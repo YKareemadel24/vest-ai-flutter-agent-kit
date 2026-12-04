@@ -34,13 +34,21 @@ For a disposable local backend, run `supabase start` with Docker available in th
 flutter run --dart-define=APP_ENV=dev --dart-define=SUPABASE_URL=<development-url> --dart-define=SUPABASE_PUBLISHABLE_KEY=<public-key>
 ```
 
-For Google sign-in, enable Google in Supabase Auth and enter the Google web OAuth client ID and secret there. Register the Supabase provider callback URL shown in the dashboard as an authorized redirect URI in Google Cloud. For local Supabase, enable `[auth.external.google]` in `supabase/config.toml`, supply the two environment variables named there, and restart the local stack.
+For Google sign-in, enable Google in Supabase Auth and enter the Google web OAuth client ID and secret there. Register the Supabase provider callback URL shown in the dashboard as an authorized redirect URI in Google Cloud. The consent page opens in the system browser on mobile because an in-app browser cannot follow the `aiwardrobe://login-callback` redirect. For local Supabase, `[auth.external.google]` is enabled in `supabase/config.toml`; export `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` before `supabase start`, then restart the stack. Hosted builds must also enable Google in the project dashboard with those same Google credentials.
 
 Allow `aiwardrobe://login-callback` in Supabase Auth's redirect URLs for mobile and the deployed app URL for web. Configure email delivery and keep the recovery email template's confirmation link. Open reset links on the same device and browser or app that requested them so Supabase can complete the PKCE exchange.
 
 After signup, open the confirmation link and return to the app. The open confirmation screen checks again when you return. For a missing email, match the request time to the hosted Auth logs and check for address restrictions or rate limits. Then inspect the SMTP provider's delivery record for a bounce, suppression, or acceptance by the receiving mail server. Supabase's default mail service restricts recipients to team addresses. Configure custom SMTP for public signups. [Supabase email configuration](https://supabase.com/docs/guides/auth/auth-smtp)
 
-Use a development URL reachable from the target device. Create an account, confirm its email, and sign in. Cloud data and selected photo uploads are protected by database/storage ownership policies and transport encryption. Only the manual backup is encrypted with a user-held password. Account mode requires a connection to open and write the wardrobe. Restart to fetch changes from other devices. Concurrent writes are checked against the last loaded revision. Orphaned uploads older than one day are collected on a subsequent account launch.
+Use a development URL reachable from the target device. Create an account, confirm its email, and sign in. Cloud data and selected photo uploads are protected by database/storage ownership policies and transport encryption. Only the manual backup is encrypted with a user-held password. Account mode requires a connection to open and write the wardrobe. Open **Settings → account → Sync now** to load changes made on another device; that screen also refreshes when it opens or when the app resumes and shows the last successful sync. Concurrent writes are checked against the last loaded revision. Orphaned uploads older than one day are collected on a subsequent account launch.
+
+Account deletion runs through the `delete-account` Edge Function and the account screen's confirmed **Delete account** action. Deploy it once per project (it needs the service role key that Supabase provides to functions automatically):
+
+```sh
+supabase functions deploy delete-account
+```
+
+The function verifies the caller's JWT, removes that user's private photos, then deletes the Auth user, so wardrobe tables cascade and nothing remains readable. If the function is not deployed, the screen reports that deletion is unavailable and keeps the account signed in.
 
 Run the transactional assertions in `supabase/tests/ownership.sql` as postgres in a disposable migrated development database. To verify real email sessions, short-lived signed URLs and private storage, use two dedicated confirmed accounts (account A must be empty). Put SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, TEST_EMAIL_A, TEST_PASSWORD_A, TEST_EMAIL_B and TEST_PASSWORD_B in a private JSON file outside the repository, then run:
 

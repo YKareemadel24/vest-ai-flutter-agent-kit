@@ -1,8 +1,15 @@
 import 'dart:convert';
 
+import 'package:ai_wardrobe_app/data/wardrobe_providers.dart';
+import 'package:ai_wardrobe_app/data/wardrobe_sync.dart';
+import 'package:ai_wardrobe_app/features/auth/account_deletion.dart';
+import 'package:ai_wardrobe_app/features/auth/account_screen.dart';
+import 'package:ai_wardrobe_app/features/auth/account_sync.dart';
 import 'package:ai_wardrobe_app/features/auth/cloud_account.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -255,4 +262,169 @@ void main() {
     }
     expect(client.auth.currentUser?.id, 'u1');
   }, timeout: Timeout(const Duration(minutes: 2)));
+
+  testWidgets('Google sign-in leaves the app for the system browser', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      const channel = MethodChannel('plugins.flutter.io/url_launcher');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      Map<Object?, Object?>? launch;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        launch = call.arguments as Map<Object?, Object?>;
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(MaterialApp(home: SignInScreen(client: api)));
+      final button = find.text('Continue with Google');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(launch?['useWebView'], isFalse);
+      expect(launch?['useSafariVC'], isFalse);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  test(
+    'account deletion calls the function before clearing the session',
+    () async {
+      final requests = <String>[];
+      final client = SupabaseClient(
+        'https://wardrobe.invalid',
+        'public-key',
+        httpClient: MockClient((request) async {
+          requests.add('${request.method} ${request.url.path}');
+          if (request.url.path == '/functions/v1/delete-account') {
+            return http.Response(
+              'ok',
+              200,
+              headers: {'content-type': 'text/plain'},
+            );
+          }
+          return http.Response('', 404);
+        }),
+        authOptions: AuthClientOptions(
+          pkceAsyncStorage: _MemoryPkceStorage(),
+          autoRefreshToken: false,
+        ),
+      );
+      await SupabaseAccountDeletion(client).deleteAccount();
+      expect(requests, ['POST /functions/v1/delete-account']);
+    },
+  );
+
+  test('account deletion reports an undeployed function', () async {
+    final client = SupabaseClient(
+      'https://wardrobe.invalid',
+      'public-key',
+      httpClient: MockClient(
+        (request) async => http.Response('not found', 404),
+      ),
+      authOptions: AuthClientOptions(
+        pkceAsyncStorage: _MemoryPkceStorage(),
+        autoRefreshToken: false,
+      ),
+    );
+    await expectLater(
+      SupabaseAccountDeletion(client).deleteAccount(),
+      throwsA(
+        isA<AccountProblem>().having(
+          (problem) => problem.message,
+          'message',
+          contains('not deployed'),
+        ),
+      ),
+    );
+  });
+
+  testWidgets('account screen syncs and confirms destructive deletion', (
+    tester,
+  ) async {
+    var refreshes = 0;
+    var deletions = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          accountEmailProvider.overrideWithValue('person@example.test'),
+          syncStatusProvider.overrideWith(
+            (ref) => Stream.value(SyncStatus.idle(DateTime.now())),
+          ),
+          accountSyncProvider.overrideWithValue(() async {
+            refreshes++;
+          }),
+          accountDeletionProvider.overrideWithValue(
+            _FakeDeletion(() => deletions++),
+          ),
+        ],
+        child: const MaterialApp(home: AccountScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Synced just now'), findsOneWidget);
+    expect(refreshes, 1);
+    await tester.tap(find.byKey(const Key('sync-now')));
+    await tester.pumpAndSettle();
+    expect(refreshes, 2);
+
+    await tester.tap(find.byKey(const Key('delete-account-action')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete account?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(deletions, 0);
+
+    await tester.tap(find.byKey(const Key('delete-account-action')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-delete-account')));
+    await tester.pumpAndSettle();
+    expect(deletions, 1);
+    expect(find.text('Account deleted.'), findsOneWidget);
+  });
+
+  testWidgets('account screen keeps the account when deletion fails', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          accountEmailProvider.overrideWithValue('person@example.test'),
+          syncStatusProvider.overrideWith(
+            (ref) => Stream.value(SyncStatus.idle(DateTime.now())),
+          ),
+          accountSyncProvider.overrideWithValue(() async {}),
+          accountDeletionProvider.overrideWithValue(const _FailingDeletion()),
+        ],
+        child: const MaterialApp(home: AccountScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('delete-account-action')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-delete-account')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('not deployed'), findsOneWidget);
+    expect(find.text('Account deleted.'), findsNothing);
+    expect(find.text('person@example.test'), findsOneWidget);
+  });
+}
+
+class _FailingDeletion implements AccountDeletion {
+  const _FailingDeletion();
+
+  @override
+  Future<void> deleteAccount() async => throw const AccountProblem(
+    'Account deletion is not deployed for this build.',
+  );
+}
+
+class _FakeDeletion implements AccountDeletion {
+  _FakeDeletion(this.onDelete);
+  final VoidCallback onDelete;
+
+  @override
+  Future<void> deleteAccount() async => onDelete();
 }

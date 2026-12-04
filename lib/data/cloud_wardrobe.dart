@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../features/weather/style_preferences.dart';
 import 'demo.dart';
 import 'local_wardrobe.dart';
+import 'wardrobe_sync.dart';
 
 typedef CloudState = ({
   int revision,
@@ -112,10 +113,14 @@ class CloudWardrobe implements WardrobeStorage {
   final WardrobeGateway gateway;
   late CloudState _current;
   bool _closed = false;
+  SyncStatus _sync = const SyncStatus.idle(null);
+  Future<void> _tail = Future.value();
   final _updates = StreamController<CloudState>.broadcast(sync: true);
+  final _syncUpdates = StreamController<SyncStatus>.broadcast(sync: true);
   void dispose() {
     _closed = true;
     unawaited(_updates.close());
+    unawaited(_syncUpdates.close());
   }
 
   void _publish(CloudState state) {
@@ -124,13 +129,62 @@ class CloudWardrobe implements WardrobeStorage {
     _updates.add(state);
   }
 
+  void _setSync(SyncStatus status) {
+    if (_closed) return;
+    _sync = status;
+    _syncUpdates.add(status);
+  }
+
+  // Serialize reads and writes so a refresh cannot publish an older revision
+  // after a committed change.
+  Future<T> _serial<T>(Future<T> Function() action) {
+    final result = _tail.then((_) => action());
+    _tail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return result;
+  }
+
   @override
   Future<WardrobeSnapshot> initialize(DateTime today) async {
     final result = await gateway.read();
     _publish(result);
+    _setSync(SyncStatus.idle(DateTime.now()));
     unawaited(gateway.collectUnused().catchError((Object _) {}));
     return result.wardrobe;
   }
+
+  @override
+  Future<void> refresh() => _serial(() async {
+    if (_closed) return;
+    _setSync(SyncStatus.syncing(_sync.lastSyncedAt));
+    try {
+      final latest = await gateway.read();
+      if (_closed) return;
+      _publish(latest);
+      _setSync(SyncStatus.idle(DateTime.now()));
+    } on WardrobeProblem {
+      _setSync(
+        SyncStatus.failed(_sync.lastSyncedAt, 'Sign in again to refresh.'),
+      );
+      rethrow;
+    } catch (_) {
+      const problem = WardrobeProblem(
+        'Could not refresh the wardrobe. Check your connection and try again.',
+      );
+      _setSync(SyncStatus.failed(_sync.lastSyncedAt, problem.message));
+      throw problem;
+    }
+  });
+
+  @override
+  Stream<SyncStatus> get syncStatus => Stream.multi((events) {
+    events.add(_sync);
+    final sub = _syncUpdates.stream.listen(
+      events.add,
+      onError: events.addError,
+      onDone: events.close,
+    );
+    events.onCancel = sub.cancel;
+  });
 
   Stream<CloudState> _states() => Stream.multi((events) {
     events.add(_current);
@@ -157,7 +211,7 @@ class CloudWardrobe implements WardrobeStorage {
     Future<T> Function(LocalWardrobe) action, {
     Map<String, Uint8List> uploads = const {},
     bool replacePhotos = false,
-  }) async {
+  }) => _serial(() async {
     final base = _current;
     final db = await newDatabaseFactoryMemory().openDatabase('staging');
     try {
@@ -178,6 +232,7 @@ class CloudWardrobe implements WardrobeStorage {
       if (!_closed && revision > _current.revision) {
         _publish((revision: revision, wardrobe: next, media: media));
       }
+      _setSync(SyncStatus.idle(DateTime.now()));
       final obsolete = base.media.values
           .toSet()
           .difference(media.values.toSet())
@@ -192,6 +247,7 @@ class CloudWardrobe implements WardrobeStorage {
       try {
         final latest = await gateway.read();
         if (!_closed && latest.revision >= _current.revision) _publish(latest);
+        _setSync(SyncStatus.idle(DateTime.now()));
       } catch (_) {}
       throw const WardrobeProblem(
         'Could not confirm the change. Review the wardrobe and try again.',
@@ -199,7 +255,7 @@ class CloudWardrobe implements WardrobeStorage {
     } finally {
       await db.close();
     }
-  }
+  });
 
   @override
   Future<WardrobeSnapshot> saveGarment(

@@ -13,6 +13,8 @@
 | Scheduling | 10 consecutive local dates, don't overwrite by default | Predictable and safe |
 | Weather location | User-selected city | Avoid needless precise GPS requirement |
 | Styles/coverage | Explicit user settings | Avoid guesses from pictures |
+| Account sync | Refresh from the account screen on open, resume, or tap | Multi-device visibility without background polling |
+| Account deletion | Confirmed in-app action through a JWT-verified Edge Function | Removes Auth, wardrobe rows, and private photos together |
 | Language | English strings first, Arabic-ready architecture | Reference UI is English; original description is Arabic |
 
 ## Outstanding product questions (do not block Phase 0)

@@ -43,7 +43,8 @@ P1-06 through P1-10 passed 26 automated tests and static analysis. Android debug
 - [x] **P2-01 Dev Supabase env:** setup auth, schema migration, private storage, RLS all user-owned tables.
 - [x] **P2-02 Sign-in/out and profile:** auth states, user preferences, error handling; demo mode remains possible for UI development.
   - Email confirmation now offers resend, spam-folder guidance and a sign-in check on return. Widget tests cover both pending and confirmed responses. Hosted inbox delivery still requires mail logs.
-  - Studio Minimal login, Google OAuth launch, and email password recovery through password update are implemented and covered by widget tests. Hosted Google consent and email delivery still need device verification.
+  - Studio Minimal login, Google OAuth launch, and email password recovery through password update are implemented and covered by widget tests. Hosted Google consent and email delivery still need device verification. Google now opens in the system browser on mobile so the custom-scheme callback can return to the app, and the local provider is enabled in `supabase/config.toml`.
+  - Account mode now has a sync screen with last-sync state, refresh on open/resume, and a manual refresh action. Account deletion uses the `delete-account` Edge Function after a destructive confirmation; deploy it per project as documented in the README.
 - [x] **P2-03 Repository adapters:** replace local backend with Supabase in `dev` build, preserve interfaces and use-case tests.
 - [x] **P2-04 Secure uploads:** original clothing images stored privately, signed display paths, orphan cleanup path.
 - [x] **P2-05 Two-user security tests:** user A must not read/write user B data/images, including via join tables.
@@ -78,6 +79,7 @@ P1-06 through P1-10 passed 26 automated tests and static analysis. Android debug
 - [ ] **P5-01** Localization scaffolding + Arabic/RTL review; readable text scales.
 - [ ] **P5-02** Error analytics (privacy-conscious), performance/scroll optimization and media caching.
 - [ ] **P5-03** Account/data export/delete workflows, privacy disclosure for processing photos externally.
+  - [x] Account deletion is implemented through the `delete-account` Edge Function and a confirmed Settings action. Privacy disclosure for external photo processing remains with Phase 4.
 - [ ] **P5-04** Build/release automation, icon/branding, real-device iOS+Android testing, app store permissions copy.
   - [x] Ribbon hanger launcher icons for Android and iOS, plus web app icons and favicon.
 
