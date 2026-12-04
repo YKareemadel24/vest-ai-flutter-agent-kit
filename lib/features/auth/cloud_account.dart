@@ -248,6 +248,7 @@ class SignInScreen extends StatefulWidget {
 }
 
 class _SignInScreenState extends State<SignInScreen> {
+  late final AppLifecycleListener lifecycle;
   final email = TextEditingController(), password = TextEditingController();
   late var form = widget.onRecovered == null
       ? _AccountForm.login
@@ -256,7 +257,25 @@ class _SignInScreenState extends State<SignInScreen> {
   String? error, info, pendingConfirmationEmail;
 
   @override
+  void initState() {
+    super.initState();
+    lifecycle = AppLifecycleListener(onResume: checkConfirmation);
+  }
+
+  Future<void> checkConfirmation() async {
+    final address = pendingConfirmationEmail;
+    if (address == null || widget.client.auth.currentSession != null) return;
+    await run(() async {
+      await widget.client.auth.signInWithPassword(
+        email: address,
+        password: password.text,
+      );
+    });
+  }
+
+  @override
   void dispose() {
+    lifecycle.dispose();
     email.dispose();
     password.dispose();
     super.dispose();
@@ -280,7 +299,7 @@ class _SignInScreenState extends State<SignInScreen> {
       case 'invalid_credentials':
         return 'Email or password is incorrect.';
       case 'email_not_confirmed':
-        return 'Confirm your email first — tap the link we sent, then sign in.';
+        return 'Your email still needs confirmation. Open the latest confirmation link and try again.';
       case 'user_already_exists':
       case 'email_exists':
         return 'An account with this email already exists. Try signing in.';
@@ -350,7 +369,6 @@ class _SignInScreenState extends State<SignInScreen> {
     if (mounted && response.session == null) {
       setState(() {
         pendingConfirmationEmail = address;
-        info = 'Check $address for a confirmation link, then sign in here.';
       });
     }
   });
@@ -363,7 +381,7 @@ class _SignInScreenState extends State<SignInScreen> {
       emailRedirectTo: emailRedirectTo,
     );
     if (mounted) {
-      setState(() => info = 'Confirmation email sent again to $address.');
+      setState(() => info = 'Another confirmation email was requested.');
     }
   });
 
@@ -374,10 +392,19 @@ class _SignInScreenState extends State<SignInScreen> {
         isSubmitting: busy,
         errorText: error ?? widget.linkError,
         onSignIn: (address, secret) => run(() async {
-          await widget.client.auth.signInWithPassword(
-            email: address,
-            password: secret,
-          );
+          try {
+            await widget.client.auth.signInWithPassword(
+              email: address,
+              password: secret,
+            );
+          } on AuthException catch (e) {
+            if (e.code != 'email_not_confirmed' || !mounted) rethrow;
+            setState(() {
+              form = _AccountForm.signup;
+              pendingConfirmationEmail = address;
+              password.text = secret;
+            });
+          }
         }),
         onGoogle: () => run(() async {
           final opened = await widget.client.auth.signInWithOAuth(
@@ -399,7 +426,10 @@ class _SignInScreenState extends State<SignInScreen> {
     }
     final resetting = form == _AccountForm.requestReset;
     final updating = form == _AccountForm.newPassword;
-    final title = resetting
+    final confirming = pendingConfirmationEmail != null;
+    final title = confirming
+        ? 'Check your email'
+        : resetting
         ? 'Reset your password'
         : updating
         ? 'Choose a new password'
@@ -420,7 +450,11 @@ class _SignInScreenState extends State<SignInScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              if (!updating)
+              if (confirming)
+                Text(
+                  'Open the confirmation link for $pendingConfirmationEmail, then return here. Check your spam or junk folder if it hasn’t arrived.',
+                ),
+              if (!updating && !confirming)
                 TextField(
                   controller: email,
                   readOnly: busy,
@@ -432,7 +466,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   onSubmitted: resetting ? (_) => submit() : null,
                   decoration: const InputDecoration(labelText: 'Email'),
                 ),
-              if (!resetting)
+              if (!resetting && !confirming)
                 TextField(
                   controller: password,
                   readOnly: busy,
@@ -461,17 +495,15 @@ class _SignInScreenState extends State<SignInScreen> {
               ],
               if (info != null) ...[
                 const SizedBox(height: 16),
-                _MessageBanner.info(
-                  message: info!,
-                  actionLabel: pendingConfirmationEmail == null
-                      ? null
-                      : 'Resend email',
-                  onAction: busy ? null : resendConfirmation,
-                ),
+                _MessageBanner.info(message: info!),
               ],
               const SizedBox(height: 20),
               FilledButton(
-                onPressed: busy ? null : submit,
+                onPressed: busy
+                    ? null
+                    : confirming
+                    ? checkConfirmation
+                    : submit,
                 child: busy
                     ? const SizedBox(
                         width: 20,
@@ -482,13 +514,20 @@ class _SignInScreenState extends State<SignInScreen> {
                         ),
                       )
                     : Text(
-                        resetting
+                        confirming
+                            ? 'I confirmed my email'
+                            : resetting
                             ? 'Send reset link'
                             : updating
                             ? 'Save new password'
                             : 'Create account',
                       ),
               ),
+              if (confirming)
+                OutlinedButton(
+                  onPressed: busy ? null : resendConfirmation,
+                  child: const Text('Resend email'),
+                ),
               if (!updating)
                 TextButton(
                   onPressed: busy ? null : () => showForm(_AccountForm.login),
@@ -506,24 +545,17 @@ class _MessageBanner extends StatelessWidget {
   const _MessageBanner.error({required this.message})
     : background = null,
       foreground = null,
-      icon = Icons.error_outline,
-      actionLabel = null,
-      onAction = null;
+      icon = Icons.error_outline;
 
-  const _MessageBanner.info({
-    required this.message,
-    this.actionLabel,
-    this.onAction,
-  }) : background = AppColors.primarySoft,
-       foreground = AppColors.inkWarm,
-       icon = Icons.mark_email_unread_outlined;
+  const _MessageBanner.info({required this.message})
+    : background = AppColors.primarySoft,
+      foreground = AppColors.inkWarm,
+      icon = Icons.mark_email_unread_outlined;
 
   final String message;
   final Color? background;
   final Color? foreground;
   final IconData icon;
-  final String? actionLabel;
-  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -548,8 +580,6 @@ class _MessageBanner extends StatelessWidget {
                 style: TextStyle(color: foreground, fontSize: 13),
               ),
             ),
-            if (actionLabel != null)
-              TextButton(onPressed: onAction, child: Text(actionLabel!)),
           ],
         ),
       ),

@@ -175,6 +175,7 @@ void main() {
   ) async {
     var signupUrl = '';
     var resent = 0;
+    final checks = <Map<String, dynamic>>[];
     final client = SupabaseClient(
       'https://wardrobe.invalid',
       'test-public-key',
@@ -192,6 +193,21 @@ void main() {
           resent++;
           return http.Response(
             '{}',
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/auth/v1/token') {
+          checks.add(jsonDecode(request.body) as Map<String, dynamic>);
+          if (checks.length == 1) {
+            return http.Response(
+              '{"code":"email_not_confirmed","error_code":"email_not_confirmed","message":"Confirm email"}',
+              400,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response(
+            '{"access_token":"test","refresh_token":"refresh","token_type":"bearer","expires_in":3600,"user":{"id":"u1","aud":"authenticated","app_metadata":{},"user_metadata":{}}}',
             200,
             headers: {'content-type': 'application/json'},
           );
@@ -224,6 +240,19 @@ void main() {
     await tester.tap(find.text('Resend email'));
     await tester.pumpAndSettle();
     expect(resent, 1);
-    expect(find.textContaining('sent again'), findsOneWidget);
+    expect(find.textContaining('was requested'), findsOneWidget);
+    await tester.tap(find.text('I confirmed my email'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('still needs confirmation'), findsOneWidget);
+    expect(find.text('Resend email'), findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(checks.length, 2);
+    for (final body in checks) {
+      expect(body['email'], 'person@example.test');
+      expect(body['password'], 'example password');
+    }
+    expect(client.auth.currentUser?.id, 'u1');
   }, timeout: Timeout(const Duration(minutes: 2)));
 }
