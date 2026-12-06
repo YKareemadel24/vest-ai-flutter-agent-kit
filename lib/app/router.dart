@@ -18,6 +18,7 @@ import '../features/outfits/presentation/outfit_builder_screen.dart';
 import '../features/wardrobe/presentation/clothing_details_screen.dart';
 import '../features/wardrobe/presentation/wardrobe_screen.dart';
 import '../features/weather/weather_settings.dart';
+import '../features/onboarding/welcome_guide.dart';
 import 'app_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -27,7 +28,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/', redirect: (_, _) => '/home'),
       StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => AppShell(shell: shell),
+        builder: (_, state, shell) => WelcomeGuide(
+          atHome: state.uri.path == '/home',
+          child: AppShell(shell: shell),
+        ),
         branches: [
           StatefulShellBranch(
             routes: [

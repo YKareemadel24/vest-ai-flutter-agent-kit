@@ -14,6 +14,7 @@
 - [x] **P0-06 Wardrobe:** two-column grid, search, first category filter, clothing details route, seed 10–16 pieces. **Accept:** search/filter/empty states covered by tests.
 - [x] **P0-07 Add:** reference intake layout, gallery/camera pickers or safe simulated flows, review draft route with editable fields (no fake AI claims). **Accept:** picker cancel/back clean; form validation works.
 - [x] **P0-08 QA:** screenshot/golden or manual reference comparison for 4 screens at narrow and normal widths, semantics/a11y pass, remove debug demo artifacts. **Accept:** no overflow, all taps work, tests green.
+- [x] **P0-09 Welcome guide:** first entry to Home introduces adding clothes, building outfits, and planning days. Widget tests verify Skip and Continue and confirm both choices persist across restart.
 
 **Gate 0:** A first-time reviewer can launch, view four screens, switch tabs, select dates, filter items, and initiate adding a clothing item entirely offline.
 

@@ -2,12 +2,14 @@ import 'package:ai_wardrobe_app/data/demo.dart';
 import 'package:ai_wardrobe_app/data/wardrobe_providers.dart';
 import 'package:ai_wardrobe_app/features/intake/data/clothing_photos.dart';
 import 'package:ai_wardrobe_app/main.dart';
+import 'package:ai_wardrobe_app/features/onboarding/welcome_guide.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sembast/sembast_memory.dart';
 
 Widget testApp({DateTime? today, ClothingPhotos? photos}) => ProviderScope(
   overrides: [
+    guideSeenProvider.overrideWith((_) async => true),
     databaseProvider.overrideWith((ref) async {
       final db = await newDatabaseFactoryMemory().openDatabase('test');
       ref.onDispose(db.close);

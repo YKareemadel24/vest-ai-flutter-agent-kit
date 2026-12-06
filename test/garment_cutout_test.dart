@@ -78,6 +78,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    await tap('Skip');
     await tap('Add');
     await tap('Choose from Photos');
     expect(find.text('Cutout preview'), findsOneWidget);
