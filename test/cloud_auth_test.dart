@@ -285,6 +285,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(launch?['useWebView'], isFalse);
       expect(launch?['useSafariVC'], isFalse);
+      final url = Uri.parse(launch!['url'] as String);
+      expect(url.queryParameters['prompt'], 'select_account');
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

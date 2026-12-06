@@ -414,6 +414,7 @@ class _SignInScreenState extends State<SignInScreen> {
           final opened = await widget.client.auth.signInWithOAuth(
             OAuthProvider.google,
             redirectTo: emailRedirectTo,
+            queryParams: const {'prompt': 'select_account'},
             // In-app browsers cannot follow a custom-scheme redirect, so the
             // Google consent page must open in the system browser.
             authScreenLaunchMode: kIsWeb
