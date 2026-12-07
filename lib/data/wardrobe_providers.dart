@@ -57,3 +57,8 @@ final garmentPhotoProvider = StreamProvider.autoDispose
       final repository = await ref.watch(localRepositoryProvider.future);
       yield* repository.watchPhoto(id);
     });
+final garmentThumbnailProvider = StreamProvider.autoDispose
+    .family<Uint8List?, String>((ref, id) async* {
+      final repository = await ref.watch(localRepositoryProvider.future);
+      yield* repository.watchPhoto(id, thumbnail: true);
+    });

@@ -11,6 +11,7 @@ class MemoryGateway implements WardrobeGateway {
     revision: 0,
     wardrobe: WardrobeSnapshot([], [], {}, {}),
     media: {},
+    thumbnails: {},
   );
   final photos = <String, Uint8List>{};
   int serial = 0;
@@ -28,7 +29,12 @@ class MemoryGateway implements WardrobeGateway {
     Map<String, String> media,
   ) async {
     if (revision != state.revision) throw StateError('revision changed');
-    state = (revision: revision + 1, wardrobe: next, media: Map.of(media));
+    state = (
+      revision: revision + 1,
+      wardrobe: next,
+      media: Map.of(media),
+      thumbnails: {},
+    );
     return state.revision;
   }
 
@@ -53,6 +59,37 @@ class MemoryGateway implements WardrobeGateway {
 }
 
 void main() {
+  test(
+    'review commits the existing cutout and grid thumbnail without reuploading',
+    () async {
+      final gateway = MemoryGateway();
+      final repo = CloudWardrobe(gateway);
+      addTearDown(repo.dispose);
+      await repo.initialize(DateTime(2026, 12, 7));
+      const item = ClothingItem(
+        'new',
+        'Reviewed dress',
+        '',
+        'Dresses',
+        '#ABCDEF',
+        [],
+        0,
+        hasPhoto: true,
+      );
+      final cutout = Uint8List.fromList([10]), thumb = Uint8List.fromList([20]);
+      gateway.photos.addAll({'cutout': cutout, 'thumb': thumb});
+      await repo.saveGarment(
+        item,
+        photo: cutout,
+        reviewedMedia: (cutout: 'cutout', thumbnail: 'thumb'),
+      );
+      expect(gateway.serial, 0);
+      expect(await repo.watchPhoto('new').first, cutout);
+      expect(await repo.watchPhoto('new', thumbnail: true).first, thumb);
+      await repo.deleteGarment('new');
+      expect(gateway.photos, isEmpty);
+    },
+  );
   test(
     'independent sessions recover persisted records and reject a stale edit',
     () async {
@@ -120,6 +157,7 @@ void main() {
         revision: 1,
         wardrobe: WardrobeSnapshot([shirt], [], {}, {}),
         media: {},
+        thumbnails: {},
       );
       await repo.refresh();
       await Future<void>.delayed(Duration.zero);

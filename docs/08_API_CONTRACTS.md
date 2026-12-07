@@ -17,9 +17,10 @@ Initiates processing of an **already uploaded private image**. Request:
 
 ```json
 {
-  "storage_path": "user-uuid/item-uuid/original.jpg",
+  "storage_path": "user-uuid/item-uuid/photo-uuid.png",
   "client_item_id": "item-uuid",
-  "idempotency_key": "stable-client-unique-id"
+  "idempotency_key": "photo-uuid",
+  "retry": false
 }
 ```
 
@@ -28,11 +29,13 @@ Response 202:
 ```json
 {
   "job_id": "job-uuid",
-  "status": "pending"
+  "status": "processing"
 }
 ```
 
-Errors: `401 unauthorized`, `403 storage_not_owned`, `413 file_too_large`, `415 unsupported_media_type`, `429 rate_limited`, `503 provider_unavailable`. Function must verify storage path ownership and sanitize inputs.
+Reuse the item and photo UUIDs after a lost response. An explicit retry sets `retry` to true. Changing the photo starts a new draft key.
+
+Errors: `401 unauthorized`, `403 storage_not_owned`, `413 file_too_large`, `415 unsupported_media_type`, `429 rate_limited`, `503 processing_disabled`. Worker failures are returned by polling with status `failed` and a safe `failure_code`.
 
 ## `GET /functions/v1/process-clothing?job_id=...`
 
@@ -42,11 +45,11 @@ Response 200:
 {
   "job_id": "job-uuid",
   "status": "review_required",
-  "cutout_path": "user-uuid/item-uuid/cutout.png",
-  "thumbnail_path": "user-uuid/item-uuid/thumb.webp",
+  "cutout_path": "user-uuid/item-uuid/cutout-uuid.png",
+  "thumbnail_path": "user-uuid/item-uuid/thumbnail-uuid.png",
   "suggested_attributes": {
     "name": "Pink crew-neck tee",
-    "category": "top",
+    "category": "Tops",
     "subcategory": "t-shirt",
     "primary_color_hex": "#E8A0BE",
     "style_tags": ["casual"],
@@ -55,7 +58,7 @@ Response 200:
 }
 ```
 
-Use polling with modest backoff or realtime updates; job must not be readable across users. Accept completed jobs only after the **user approves item metadata**.
+The client polls the owner-scoped job with backoff. Saving the reviewed cutout through the existing wardrobe transaction marks the job completed. Choosing a different photo keeps the selected image and leaves the unused processing artifacts eligible for cleanup.
 
 ## `POST /functions/v1/recommend-outfits` (optional later)
 

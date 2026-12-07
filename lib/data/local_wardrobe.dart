@@ -268,13 +268,14 @@ abstract interface class WardrobeStorage {
   Future<void> refresh();
   Stream<WardrobeSnapshot> watch();
   Stream<SyncStatus> get syncStatus;
-  Stream<Uint8List?> watchPhoto(String id);
+  Stream<Uint8List?> watchPhoto(String id, {bool thumbnail = false});
   Future<Map<String, Object?>> readBackup();
   Future<WardrobeSnapshot> restoreBackup(Map<String, Object?> backup);
   Future<WardrobeSnapshot> saveGarment(
     ClothingItem item, {
     bool edit = false,
     Uint8List? photo,
+    ({String cutout, String thumbnail})? reviewedMedia,
   });
   Future<WardrobeSnapshot> deleteGarment(String id);
   Future<WardrobeSnapshot> saveOutfit(Outfit outfit, {bool edit = false});
@@ -353,7 +354,7 @@ class LocalWardrobe implements WardrobeStorage {
   });
 
   @override
-  Stream<Uint8List?> watchPhoto(String id) =>
+  Stream<Uint8List?> watchPhoto(String id, {bool thumbnail = false}) =>
       _photos.record(id).onSnapshot(_db).map((record) => record?.value.bytes);
 
   @override
@@ -453,6 +454,7 @@ class LocalWardrobe implements WardrobeStorage {
     ClothingItem item, {
     bool edit = false,
     Uint8List? photo,
+    ({String cutout, String thumbnail})? reviewedMedia,
   }) => _change((current, transaction) async {
     final previous = current._garments
         .where((garment) => garment.id == item.id)

@@ -60,6 +60,24 @@ Run the transactional assertions in `supabase/tests/ownership.sql` as postgres i
 flutter test tool/cloud_acceptance_test.dart --dart-define-from-file=<private-test-config.json>
 ```
 
+## Server-assisted clothing intake
+
+In account mode, **Add → Choose from Photos** or **Take Photo** opens a private draft. **Upload and process photo** sends the image for segmentation. Review the returned cutout, tap individual suggestions to apply them, and choose **Save item**. Subcategory, coverage, season and style suggestions are editable garment tags. Choosing the original, continuing manually, or leaving the form never automatically saves a processed garment.
+
+Apply the versioned migrations to the intended Supabase project and deploy `supabase functions deploy process-clothing`. Set the following Edge Function secrets using the project's secrets manager.
+
+| Setting | Purpose |
+| --- | --- |
+| `CLOTHING_PROCESSING_ENABLED=true` | Enable new processing attempts on the server. |
+| `REMOVE_BG_API_KEY` | Server credential for remove.bg. Optionally set `REMOVE_BG_URL` for a compatible HTTPS endpoint. |
+| `CLOTHING_VISION_API_KEY`, `CLOTHING_VISION_MODEL` | Enable thumbnail labeling with an image-capable chat-completions model supporting JSON output. Set `CLOTHING_VISION_URL` to use a compatible HTTPS endpoint. Omitting these settings leaves the cutout available for manual labeling. |
+
+Add `--dart-define=CLOTHING_PROCESSING_ENABLED=true` to the account-mode Flutter run or build. When using different providers, set the public build define `CLOTHING_PROCESSOR_DISCLOSURE` to identify who receives the image and thumbnail. Provider credentials belong only in function secrets.
+
+Each account can run two concurrent jobs and ten attempts per UTC day, with three attempts per draft. Generated images and originals use private storage. Unused media becomes eligible for cleanup after one day and is collected in batches on subsequent account launches. The selected image stays with the wardrobe item. External services apply their own retention settings. Account deletion also removes stored processing jobs.
+
+Run `deno test --frozen --config=supabase/functions/process-clothing/deno.json supabase/functions/process-clothing` for offline processing tests. For hosted acceptance, process a garment-only photo, edit a label, save the cutout, reopen the wardrobe and check the item from a second session of the same account. Verify the image and job are inaccessible to a different account.
+
 ## Outfit suggestions
 
 In Settings choose styling, coverage, colors, comfort and time zone. On Home, select **Suggest an outfit** to combine owned pieces and inspect why they were selected. Pin a piece or swap it before saving. Calendar fills available dates in a ten-day window and preserves existing plans. Missing or stale forecasts use weather-independent scoring.

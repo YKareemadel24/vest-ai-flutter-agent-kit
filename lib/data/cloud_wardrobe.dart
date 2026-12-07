@@ -16,6 +16,7 @@ typedef CloudState = ({
   int revision,
   WardrobeSnapshot wardrobe,
   Map<String, String> media,
+  Map<String, String> thumbnails,
 });
 
 abstract interface class WardrobeGateway {
@@ -52,6 +53,7 @@ class SupabaseWardrobeGateway implements WardrobeGateway {
         Map<String, Object?>.from(row['wardrobe'] as Map),
       ),
       media: Map<String, String>.from(row['media'] as Map),
+      thumbnails: Map<String, String>.from(row['thumbnails'] as Map? ?? {}),
     );
   }
 
@@ -198,18 +200,20 @@ class CloudWardrobe implements WardrobeStorage {
   @override
   Stream<WardrobeSnapshot> watch() => _states().map((s) => s.wardrobe);
   @override
-  Stream<Uint8List?> watchPhoto(String id) => _states()
-      .map((s) => s.media[id])
-      .distinct()
-      .asyncMap(
-        (path) async => path == null ? null : await gateway.download(path),
-      );
+  Stream<Uint8List?> watchPhoto(String id, {bool thumbnail = false}) =>
+      _states()
+          .map((s) => thumbnail ? s.thumbnails[id] ?? s.media[id] : s.media[id])
+          .distinct()
+          .asyncMap(
+            (path) async => path == null ? null : await gateway.download(path),
+          );
 
   // Run the same validation and mutation as offline mode on an isolated copy.
   // Publish only after the server commits the entire operation at its revision.
   Future<T> _change<T>(
     Future<T> Function(LocalWardrobe) action, {
     Map<String, Uint8List> uploads = const {},
+    Map<String, ({String cutout, String thumbnail})> reviewed = const {},
     bool replacePhotos = false,
   }) => _serial(() async {
     final base = _current;
@@ -228,15 +232,30 @@ class CloudWardrobe implements WardrobeStorage {
       for (final entry in uploads.entries) {
         media[entry.key] = await gateway.upload(entry.key, entry.value);
       }
+      for (final entry in reviewed.entries) {
+        media[entry.key] = entry.value.cutout;
+      }
+      final thumbnails = {
+        for (final entry in base.thumbnails.entries)
+          if (media[entry.key] != null &&
+              media[entry.key] == base.media[entry.key])
+            entry.key: entry.value,
+        for (final entry in reviewed.entries) entry.key: entry.value.thumbnail,
+      };
       final revision = await gateway.commit(base.revision, next, media);
       if (!_closed && revision > _current.revision) {
-        _publish((revision: revision, wardrobe: next, media: media));
+        _publish((
+          revision: revision,
+          wardrobe: next,
+          media: media,
+          thumbnails: thumbnails,
+        ));
       }
       _setSync(SyncStatus.idle(DateTime.now()));
-      final obsolete = base.media.values
-          .toSet()
-          .difference(media.values.toSet())
-          .toList();
+      final obsolete = {
+        ...base.media.values,
+        ...base.thumbnails.values,
+      }.difference({...media.values, ...thumbnails.values}).toList();
       unawaited(gateway.remove(obsolete).catchError((Object _) {}));
       return result;
     } on WardrobeProblem {
@@ -262,9 +281,11 @@ class CloudWardrobe implements WardrobeStorage {
     ClothingItem item, {
     bool edit = false,
     Uint8List? photo,
+    ({String cutout, String thumbnail})? reviewedMedia,
   }) => _change(
     (s) => s.saveGarment(item, edit: edit, photo: photo),
-    uploads: {item.id: ?photo},
+    uploads: {if (reviewedMedia == null) item.id: ?photo},
+    reviewed: {item.id: ?reviewedMedia},
   );
   @override
   Future<WardrobeSnapshot> deleteGarment(String id) =>

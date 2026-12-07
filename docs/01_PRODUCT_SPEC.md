@@ -20,7 +20,7 @@ The November 24, 2026 review compared the Pixel 10 Pro preview with the features
 | Advertised feature | Pre-Supabase Flutter implementation | Remaining work |
 |---|---|---|
 | Live weather-based styling | P1-07 adds a city choice and date-specific Open-Meteo temperatures. P1-08 uses them to rank saved looks by warm layers. | Phase 3 adds richer wardrobe matching and user styling preferences. A commercial release needs an approved forecast plan. |
-| Automatic clothing cutouts | P1-09 automatically previews on-device cutouts for plain, contrasting backgrounds. Users choose the original or cutout and confirm on save. | Phase 4 covers segmentation for complex backgrounds and automatic tagging. |
+| Automatic clothing cutouts | P1-09 automatically previews on-device cutouts for plain, contrasting backgrounds. Users choose the original or cutout and confirm on save. | Phase 4 adds opt-in server segmentation and editable clothing suggestions in configured account builds. Hosted provider quality still needs device verification. |
 | Outfit repeat prevention | P1-08 rotates saved looks using recent wear records and plans. Calendar fills open dates for 10 days and preserves existing plans. | Phase 3 expands suggestions to new combinations of owned garments. |
 | Cost-per-wear analytics | P1-06 stores optional purchase amount and currency per garment. Item details divide price by recorded wears and handle missing prices or zero wears. | Portfolio-level analytics remain outside this milestone. |
 | Encrypted cross-device sync | P1-10 transfers wardrobe data and photos through password-protected backup files with confirmed restore. | This milestone uses manual file transfer. Automatic sync and concurrent-edit handling remain open. |

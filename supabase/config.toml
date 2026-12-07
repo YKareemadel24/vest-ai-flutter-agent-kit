@@ -38,3 +38,10 @@ secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 
 [functions.delete-account]
 verify_jwt = true
+
+[edge_runtime]
+policy = "per_worker"
+
+# The handler verifies the access token against Auth before any privileged RPC.
+[functions.process-clothing]
+verify_jwt = false

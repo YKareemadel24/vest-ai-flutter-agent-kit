@@ -69,12 +69,14 @@ P1-06 through P1-10 passed 26 automated tests and static analysis. Android debug
 
 ## Phase 4 — AI clothing intake
 
-- [ ] **P4-01 Job endpoint:** authenticated, authorized, idempotent image processing jobs with status/error tracking.
-- [ ] **P4-02 Background remover:** provider adapter, fallback and retry UX, normalized cutout and thumbnail.
-- [ ] **P4-03 Vision classifier:** category/subcategory/color/coverage/style guesses; apply taxonomy, user-confirmation required.
-- [ ] **P4-04 Finalize flow:** persist user-approved item, handle failed/duplicate/timeout uploads, cost/rate limits.
+- [x] **P4-01 Job endpoint:** authenticated, authorized, idempotent image processing jobs with status/error tracking.
+- [x] **P4-02 Background remover:** provider adapter, fallback and retry UX, normalized cutout and thumbnail.
+- [x] **P4-03 Vision classifier:** category/subcategory/color/coverage/style guesses; apply taxonomy, user-confirmation required.
+- [x] **P4-04 Finalize flow:** persist user-approved item, handle failed/duplicate/timeout uploads, cost/rate limits.
 
 **Gate 4:** Photo → background cutout → editable tags → saved wardrobe works, and provider failures do not block manual entry.
+
+Local verification passed for P4-01 through P4-04. Flutter tests cover upload consent, retries, editable suggestions, manual fallback, and confirmed media selection. Edge Function and database tests cover image decoding, provider failures, account isolation, idempotency, quotas, and transactional confirmation. Hosted deployment and a real-provider device run remain pending. See [processing setup](../README.md#server-assisted-clothing-intake).
 
 ## Phase 5 — Release readiness
 

@@ -45,8 +45,9 @@ class PrimaryButton extends StatelessWidget {
 }
 
 class GarmentImage extends ConsumerWidget {
-  const GarmentImage({super.key, required this.item});
+  const GarmentImage({super.key, required this.item, this.thumbnail = false});
   final ClothingItem item;
+  final bool thumbnail;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -56,7 +57,11 @@ class GarmentImage extends ConsumerWidget {
     );
     if (item.hasPhoto) {
       return ref
-          .watch(garmentPhotoProvider(item.id))
+          .watch(
+            thumbnail
+                ? garmentThumbnailProvider(item.id)
+                : garmentPhotoProvider(item.id),
+          )
           .when(
             loading: () => const SizedBox.shrink(),
             error: (_, _) => fallback,
@@ -182,7 +187,7 @@ class ClothingTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: GarmentImage(item: item)),
+                Expanded(child: GarmentImage(item: item, thumbnail: true)),
                 const SizedBox(height: 8),
                 Text(
                   item.name,
