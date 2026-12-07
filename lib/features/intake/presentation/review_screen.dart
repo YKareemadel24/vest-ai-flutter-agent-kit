@@ -97,6 +97,7 @@ class _ClothingFormState extends ConsumerState<_ClothingForm> {
   Uint8List? _cutout;
   bool _processing = false;
   bool _showCutout = true;
+  bool _cutoutProcessed = false;
   bool _busy = false;
   String _photoKey = const Uuid().v4();
   ReviewedPhoto? _reviewed;
@@ -128,7 +129,10 @@ class _ClothingFormState extends ConsumerState<_ClothingForm> {
     final result = await ref.read(garmentCutoutProvider)(photo);
     if (!mounted || !identical(_photo, photo)) return;
     setState(() {
-      if (_reviewed == null) _cutout = result;
+      if (_reviewed == null) {
+        _cutout = result;
+        _cutoutProcessed = false;
+      }
       _processing = false;
     });
   }
@@ -157,6 +161,7 @@ class _ClothingFormState extends ConsumerState<_ClothingForm> {
       setState(() {
         _reviewed = reviewed;
         _cutout = reviewed.bytes;
+        _cutoutProcessed = true;
         _showCutout = true;
         _remoteStatus = reviewed.attributes.isEmpty
             ? 'Cutout ready. Enter the labels manually.'
@@ -321,7 +326,9 @@ class _ClothingFormState extends ConsumerState<_ClothingForm> {
                     : _cutout == null
                     ? 'Original photo. For a cutout, try a plain, contrasting background.'
                     : _showCutout
-                    ? 'Cutout preview'
+                    ? _cutoutProcessed
+                          ? 'Cutout preview'
+                          : 'On-device cutout preview'
                     : 'Original photo',
                 textAlign: TextAlign.center,
               ),

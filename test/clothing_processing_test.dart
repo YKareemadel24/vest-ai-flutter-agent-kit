@@ -179,6 +179,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        expect(
+          find.text('Cutout preview'),
+          manual ? findsNothing : findsOneWidget,
+        );
         expect(find.text('My garment'), findsOneWidget);
         expect(scope.read(wardrobeProvider).length, count);
         if (!manual) {

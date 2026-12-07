@@ -14,6 +14,13 @@ import {
 const signature = [137, 80, 78, 71, 13, 10, 26, 10];
 const imageChunks = new Set(["IHDR", "PLTE", "tRNS", "IDAT", "IEND"]);
 const maxSide = 1000;
+// A provider response only counts as a cutout when it actually removed
+// background. The on-device cutout already requires 10% cleared pixels, and a
+// usable cutout leaves most of the outer ring transparent. Without these, a
+// barely-touched image is published as review_required and previewed as a
+// cutout even though it is still the original photo.
+const minRemovedFraction = 0.1;
+const minBorderTransparentFraction = 0.75;
 
 function decodePhoto(bytes: Uint8Array): PhotonImage {
   if (bytes.length > maxImageBytes) throw new ProcessingError("file_too_large");
@@ -83,15 +90,34 @@ function artifacts(bytes: Uint8Array) {
   } finally {
     decoded.free();
   }
-  let visible = 0, transparent = 0;
-  for (let at = 3; at < pixels.length; at += 4) {
-    if (pixels[at] >= 128) visible++;
-    if (pixels[at] <= 16) transparent++;
-    // Some matte providers leave the original background's RGB values under fully transparent pixels.
-    if (pixels[at] === 0) pixels[at - 3] = pixels[at - 2] = pixels[at - 1] = 0;
+  const total = width * height;
+  let visible = 0, transparent = 0, border = 0, borderTransparent = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const at = (y * width + x) * 4 + 3;
+      const alpha = pixels[at];
+      if (alpha >= 128) visible++;
+      if (alpha <= 16) transparent++;
+      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
+        border++;
+        if (alpha <= 16) borderTransparent++;
+      }
+      // Some matte providers leave the original background's RGB values under fully transparent pixels.
+      if (alpha === 0) pixels[at - 3] = pixels[at - 2] = pixels[at - 1] = 0;
+    }
   }
-  const minPixels = Math.max(1, Math.ceil(width * height / 1000));
-  if (Math.min(visible, transparent) < minPixels) {
+  const removed = transparent / total;
+  const borderRemoved = borderTransparent / border;
+  const minPixels = Math.max(1, Math.ceil(total / 1000));
+  if (
+    Math.min(visible, transparent) < minPixels ||
+    removed < minRemovedFraction ||
+    borderRemoved < minBorderTransparentFraction
+  ) {
+    // Fractions only: hosted logs must never receive image data.
+    console.warn(
+      `Cutout rejected: removed=${removed.toFixed(3)} border=${borderRemoved.toFixed(3)}`,
+    );
     throw new ProcessingError("provider_unavailable");
   }
   const image = new PhotonImage(pixels, width, height);

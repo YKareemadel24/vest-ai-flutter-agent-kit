@@ -6,18 +6,17 @@ import { providerAdapters, type Send } from "./providers.ts";
 function png(
   width: number,
   height: number,
-  alpha: "cutout" | "opaque" | "blank",
+  alpha: "cutout" | "opaque" | "blank" | "corner",
 ) {
   const pixels = new Uint8Array(width * height * 4);
   for (let i = 0; i < width * height; i++) {
-    pixels.set([
-      180,
-      24,
-      65,
-      alpha === "opaque" || (alpha === "cutout" && i % width >= width / 2)
-        ? 255
-        : 0,
-    ], i * 4);
+    const x = i % width, y = Math.floor(i / width);
+    const opaque = alpha === "opaque" ||
+      (alpha === "cutout" &&
+        x >= width / 4 && x < width * 3 / 4 &&
+        y >= height / 4 && y < height * 3 / 4) ||
+      (alpha === "corner" && !(x < 32 && y < 32));
+    pixels.set([180, 24, 65, opaque ? 255 : 0], i * 4);
   }
   const image = new PhotonImage(pixels, width, height);
   try {
@@ -68,7 +67,11 @@ Deno.test("produces decodable PNGs, preserves transparency and normalizes only s
       assert.equal(image.get_height(), width / 2);
       const pixels = image.get_raw_pixels();
       assert.deepEqual([...pixels.slice(0, 4)], [0, 0, 0, 0]);
-      assert.deepEqual([...pixels.slice(-4)], [180, 24, 65, 255]);
+      const center = ((image.get_height() >> 1) * width + (width >> 1)) * 4;
+      assert.deepEqual(
+        [...pixels.slice(center, center + 4)],
+        [180, 24, 65, 255],
+      );
     } finally {
       image.free();
     }
@@ -135,6 +138,24 @@ Deno.test("an unreadable, empty, or opaque response cannot become a cutout", asy
       { code: "provider_unavailable" },
     );
   }
+});
+
+Deno.test("rejects a nearly opaque response that only shaved a corner", async () => {
+  const warnings: string[] = [];
+  const warn = console.warn;
+  console.warn = (...args: unknown[]) => void warnings.push(args.join(" "));
+  try {
+    await assert.rejects(
+      processPhoto(original, {
+        remove: () => Promise.resolve(png(512, 256, "corner")),
+      }),
+      { code: "provider_unavailable" },
+    );
+  } finally {
+    console.warn = warn;
+  }
+  // Hosted logs must explain the rejection with fractions, never image data.
+  assert.match(warnings.join("\n"), /removed=0\.\d+ border=0\.\d+/);
 });
 
 Deno.test("provider adapters send a scrubbed image and only a thumbnail to vision", async () => {

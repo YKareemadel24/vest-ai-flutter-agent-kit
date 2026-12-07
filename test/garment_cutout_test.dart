@@ -81,12 +81,12 @@ void main() {
     await tap('Skip');
     await tap('Add');
     await tap('Choose from Photos');
-    expect(find.text('Cutout preview'), findsOneWidget);
+    expect(find.text('On-device cutout preview'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).first, 'My garment');
     await tap('Use original photo');
     expect(find.text('Original photo'), findsOneWidget);
     await tap('Use cutout');
-    expect(find.text('Cutout preview'), findsOneWidget);
+    expect(find.text('On-device cutout preview'), findsOneWidget);
     await tap('Use original photo');
     await tap('Save item');
 
