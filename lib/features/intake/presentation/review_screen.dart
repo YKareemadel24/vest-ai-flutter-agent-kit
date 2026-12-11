@@ -95,6 +95,7 @@ class _ClothingFormState extends ConsumerState<_ClothingForm> {
   late String _category = _defaults?.category ?? 'Tops';
   late Uint8List? _photo = widget.photo;
   Uint8List? _cutout;
+  String? _cutoutColor;
   bool _processing = false;
   bool _showCutout = true;
   bool _cutoutProcessed = false;
@@ -123,6 +124,7 @@ class _ClothingFormState extends ConsumerState<_ClothingForm> {
       _remoteStatus = null;
       _photo = photo;
       _cutout = null;
+      _cutoutColor = null;
       _processing = true;
       _showCutout = true;
     });
@@ -130,7 +132,8 @@ class _ClothingFormState extends ConsumerState<_ClothingForm> {
     if (!mounted || !identical(_photo, photo)) return;
     setState(() {
       if (_reviewed == null) {
-        _cutout = result;
+        _cutout = result?.bytes;
+        _cutoutColor = result?.colorHex;
         _cutoutProcessed = false;
       }
       _processing = false;
@@ -324,7 +327,7 @@ class _ClothingFormState extends ConsumerState<_ClothingForm> {
                 _processing
                     ? 'Preparing cutout. You can save the original now.'
                     : _cutout == null
-                    ? 'Original photo. For a cutout, try a plain, contrasting background.'
+                    ? 'Original photo. A cutout works best on a plain or evenly lit background.'
                     : _showCutout
                     ? _cutoutProcessed
                           ? 'Cutout preview'
@@ -339,6 +342,18 @@ class _ClothingFormState extends ConsumerState<_ClothingForm> {
                   ? null
                   : () => setState(() => _showCutout = !_showCutout),
               child: Text(_showCutout ? 'Use original photo' : 'Use cutout'),
+            ),
+          if (_cutout != null &&
+              _reviewed == null &&
+              _cutoutColor != null &&
+              _cutoutColor != _color.text)
+            Center(
+              child: ActionChip(
+                label: Text('Use color: $_cutoutColor'),
+                onPressed: _busy
+                    ? null
+                    : () => setState(() => _color.text = _cutoutColor!),
+              ),
             ),
           if (widget.sample) const Center(child: Text('Sample photo')),
           if (widget.item == null && _photo != null)

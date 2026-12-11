@@ -31,6 +31,7 @@ Phase 0 verified on Flutter 3.47.9. Static analysis passed and all 16 automated 
 - [x] **P1-07 Local weather:** select a city in Settings, fetch its dated forecast, and show unavailable dates honestly. The preview uses Open-Meteo's non-commercial endpoint.
 - [x] **P1-08 Outfit rotation:** rank saved outfits against recent wears and plans, use forecast temperatures when available, and fill open dates in a 10-day window atomically.
 - [x] **P1-09 On-device cutouts:** remove plain contrasting backgrounds, preview the original and cutout, and save the selected image on confirmation.
+  - Cutout v2 (2026-12-11): border flood-fill with adaptive tolerance and a neighbour-step limit now handles gradient/unevenly lit backgrounds and low-contrast garment edges, rejects cluttered borders (original stays available), and offers the dominant garment colour as an editable suggestion in the same review flow. Verified by synthetic tests; real cluttered phone photos and the hosted cloud-tagging accuracy remain unverified on device.
 - [x] **P1-10 Encrypted transfer:** create password-protected wardrobe backup files and restore the wardrobe and photos in one transaction after confirmation.
 
 **Gate 1:** Add item → find it in Wardrobe → build complete outfit → schedule date → restart app → plan remains; deletion handles dependent plans safely.

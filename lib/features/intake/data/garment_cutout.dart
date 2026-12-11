@@ -4,11 +4,14 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final garmentCutoutProvider = Provider<Future<Uint8List?> Function(Uint8List)>(
-  (_) => makeGarmentCutout,
-);
+typedef GarmentCutout = ({Uint8List bytes, String colorHex});
 
-Future<Uint8List?> makeGarmentCutout(Uint8List photo) async {
+final garmentCutoutProvider =
+    Provider<Future<GarmentCutout?> Function(Uint8List)>(
+      (_) => makeGarmentCutout,
+    );
+
+Future<GarmentCutout?> makeGarmentCutout(Uint8List photo) async {
   try {
     final buffer = await ui.ImmutableBuffer.fromUint8List(photo);
     final codec = await ui.instantiateImageCodecWithSize(
@@ -28,12 +31,13 @@ Future<Uint8List?> makeGarmentCutout(Uint8List photo) async {
         if (data == null) return null;
         final width = image.width;
         final height = image.height;
-        final rgba = await compute(_clearBackground, (
+        final cleared = await compute(_clearBackground, (
           data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
           width,
           height,
         ));
-        if (rgba == null) return null;
+        if (cleared == null) return null;
+        final (rgba, colorHex) = cleared;
         final result = Completer<ui.Image>();
         ui.decodeImageFromPixels(
           rgba,
@@ -45,7 +49,11 @@ Future<Uint8List?> makeGarmentCutout(Uint8List photo) async {
         final cutout = await result.future;
         try {
           final png = await cutout.toByteData(format: ui.ImageByteFormat.png);
-          return png?.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
+          final bytes = png?.buffer.asUint8List(
+            png.offsetInBytes,
+            png.lengthInBytes,
+          );
+          return bytes == null ? null : (bytes: bytes, colorHex: colorHex);
         } finally {
           cutout.dispose();
         }
@@ -60,8 +68,11 @@ Future<Uint8List?> makeGarmentCutout(Uint8List photo) async {
   }
 }
 
-// shortcut: requires a plain border and a contrasting garment, upgrade for busy backgrounds.
-Uint8List? _clearBackground((Uint8List, int, int) image) {
+// shortcut: heuristic flood from the border with an adaptive tolerance;
+// handles uneven/gradient backgrounds and low-contrast garment edges, and
+// rejects cluttered borders rather than guessing. Upgrade to a segmentation
+// model for arbitrary scenes.
+(Uint8List, String)? _clearBackground((Uint8List, int, int) image) {
   final (rgba, width, height) = image;
   final pixels = width * height;
   if (width < 16 || height < 16) return null;
@@ -80,23 +91,45 @@ Uint8List? _clearBackground((Uint8List, int, int) image) {
   final red = medianChannel(0);
   final green = medianChannel(1);
   final blue = medianChannel(2);
-  bool matchesBackground(int pixel) {
+  int spread(int pixel) {
     final offset = pixel * 4;
-    return (rgba[offset] - red).abs() <= 24 &&
-        (rgba[offset + 1] - green).abs() <= 24 &&
-        (rgba[offset + 2] - blue).abs() <= 24;
+    final r = (rgba[offset] - red).abs();
+    final g = (rgba[offset + 1] - green).abs();
+    final b = (rgba[offset + 2] - blue).abs();
+    return r > g ? (r > b ? r : b) : (g > b ? g : b);
   }
 
-  final seeds = edge.where(matchesBackground).toList();
-  if (seeds.length * 10 < edge.length * 9) return null;
+  final deviations = [for (final pixel in edge) spread(pixel)]..sort();
+  final p90 = deviations[deviations.length * 9 ~/ 10];
+  if (p90 > 80) return null;
+  final tolerance = (p90 + 16).clamp(24, 64);
+
+  final seeds = edge.where((pixel) => spread(pixel) <= tolerance).toList();
+  if (seeds.length * 5 < edge.length * 3) return null;
+
+  int step(int a, int b) {
+    final oa = a * 4, ob = b * 4;
+    final r = (rgba[oa] - rgba[ob]).abs();
+    final g = (rgba[oa + 1] - rgba[ob + 1]).abs();
+    final bl = (rgba[oa + 2] - rgba[ob + 2]).abs();
+    return r > g ? (r > bl ? r : bl) : (g > bl ? g : bl);
+  }
 
   final cleared = Uint8List(pixels);
   final queue = Int32List(pixels);
   var length = 0;
   void enqueue(int pixel) {
-    if (cleared[pixel] == 0 && matchesBackground(pixel)) {
+    if (cleared[pixel] == 0) {
       cleared[pixel] = 1;
       queue[length++] = pixel;
+    }
+  }
+
+  void tryEnter(int pixel, int from) {
+    if (cleared[pixel] == 0 &&
+        spread(pixel) <= tolerance &&
+        step(from, pixel) <= 12) {
+      enqueue(pixel);
     }
   }
 
@@ -106,15 +139,43 @@ Uint8List? _clearBackground((Uint8List, int, int) image) {
   for (var i = 0; i < length; i++) {
     final pixel = queue[i];
     final column = pixel % width;
-    if (column > 0) enqueue(pixel - 1);
-    if (column < width - 1) enqueue(pixel + 1);
-    if (pixel >= width) enqueue(pixel - width);
-    if (pixel < pixels - width) enqueue(pixel + width);
+    if (column > 0) tryEnter(pixel - 1, pixel);
+    if (column < width - 1) tryEnter(pixel + 1, pixel);
+    if (pixel >= width) tryEnter(pixel - width, pixel);
+    if (pixel < pixels - width) tryEnter(pixel + width, pixel);
   }
   if (length * 10 < pixels || length * 100 > pixels * 97) return null;
   for (var i = 0; i < length; i++) {
     final offset = queue[i] * 4;
     rgba.fillRange(offset, offset + 4, 0);
   }
-  return rgba;
+
+  // Dominant garment colour: average the most populated coarse colour bin
+  // over the pixels that were kept. Offered as an editable suggestion only.
+  final counts = Int32List(4096);
+  final sums = Int32List(4096 * 3);
+  for (var pixel = 0; pixel < pixels; pixel++) {
+    if (cleared[pixel] != 0) continue;
+    final offset = pixel * 4;
+    final bin =
+        ((rgba[offset] >> 4) << 8) |
+        ((rgba[offset + 1] >> 4) << 4) |
+        (rgba[offset + 2] >> 4);
+    counts[bin]++;
+    sums[bin * 3] += rgba[offset];
+    sums[bin * 3 + 1] += rgba[offset + 1];
+    sums[bin * 3 + 2] += rgba[offset + 2];
+  }
+  var best = 0;
+  for (var bin = 1; bin < counts.length; bin++) {
+    if (counts[bin] > counts[best]) best = bin;
+  }
+  if (counts[best] == 0) return null;
+  String channel(int value) =>
+      value.toRadixString(16).padLeft(2, '0').toUpperCase();
+  final colorHex =
+      '#${channel(sums[best * 3] ~/ counts[best])}'
+      '${channel(sums[best * 3 + 1] ~/ counts[best])}'
+      '${channel(sums[best * 3 + 2] ~/ counts[best])}';
+  return (rgba, colorHex);
 }

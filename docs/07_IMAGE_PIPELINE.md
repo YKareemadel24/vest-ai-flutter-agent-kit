@@ -6,7 +6,7 @@ User can **take a photo** or **choose from Photos**, automatically remove backgr
 
 ## Pipeline
 
-P1-09 runs a foreground extraction pass on the device for photos with plain, contrasting backgrounds. The review form keeps the original available and saves the selected version after confirmation. The provider pipeline below covers the later Phase 4 workflow.
+P1-09 runs a heuristic foreground-extraction pass on the device: a flood fill from the photo border with a tolerance adapted to border variation, so plain and evenly lit gradient backgrounds clear while cluttered borders are rejected and the original is kept. It also suggests the dominant garment colour, which the user can apply or edit. The review form keeps the original available and saves the selected version after confirmation. Arbitrary/cluttered scenes still need the provider pipeline below (Phase 4), not this heuristic. The provider pipeline below covers the later Phase 4 workflow.
 
 ```text
 User taps Take Photo / Choose from Photos

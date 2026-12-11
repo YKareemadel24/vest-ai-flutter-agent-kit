@@ -4,7 +4,7 @@
 
 | Area | Working decision | Why |
 |---|---|---|
-| App branding | **AI Wardrobe** placeholder | Original Vest AI brand is a reference, not our identity |
+| App branding | **Vest AI** (decided 2026-12-11) | The shipped UI, welcome guide, and Google OAuth branding already present as Vest AI. Aligning the package name (`ai_wardrobe_app`), app title, and docs is a separate rename sweep under P5-04; until then expect mixed naming in code/docs. |
 | First milestone | Four visible screens with mock data | Fast feedback, no paid APIs |
 | State/router | Riverpod + go_router | Consistency and testability |
 | Backend | Supabase plus optional Edge Functions | Least initial infrastructure |
@@ -19,7 +19,7 @@
 
 ## Outstanding product questions (do not block Phase 0)
 
-1. Final product name, logo, bundle identifier and owned placeholder clothing images?
+1. Vest AI rename sweep: package/bundle identifier, app title, and docs still say AI Wardrobe (decision recorded above). Logo and owned placeholder clothing images?
 2. Primary target: men's, women's, hijab/modest or a combined configurable audience? Exact coverage templates?
 3. Is phone login, email/password or guest first-run required?
 4. Is offline wardrobe editing essential for public release, or only demo mode?

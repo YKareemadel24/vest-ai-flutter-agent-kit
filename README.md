@@ -16,7 +16,7 @@ Select an Android device or iOS simulator with its platform toolchain installed.
 
 The first launch seeds sample garments, outfits, and wear history. You can add a photo from your device or use a bundled sample, then edit the garment in Wardrobe. Build an outfit from Wardrobe or an open calendar date. Replacing or removing a scheduled outfit asks for confirmation. From a garment's details, select **Mark worn today** to add one record for the local date.
 
-Choose a **Weather city** in Settings to see Open-Meteo forecasts and use temperatures in outfit suggestions. In Calendar, **Fill 10 days** uses saved outfits to fill empty dates starting from the selected date. Add a purchase price when editing a garment to see **Cost per wear**. Photo intake can remove plain, contrasting backgrounds and lets you keep the original.
+Choose a **Weather city** in Settings to see Open-Meteo forecasts and use temperatures in outfit suggestions. In Calendar, **Fill 10 days** uses saved outfits to fill empty dates starting from the selected date. Add a purchase price when editing a garment to see **Cost per wear**. Photo intake can remove plain or evenly lit (including gradient) backgrounds on-device and lets you keep the original when the background is cluttered. It also suggests the garment's dominant colour in the review form.
 
 Open **Settings → Wardrobe backup** to create a password-protected file or restore one. Restore replaces the wardrobe on that device after confirmation. The backup includes garments, photos, outfits, plans, and wear history.
 
@@ -134,4 +134,4 @@ The first deliverable is a **running Flutter app with the four reference screens
 
 ## Project naming
 
-Working package/product name: **AI Wardrobe**. Use your own final app name, icon and product identity. Visual style may be inspired by the reference; avoid shipping the original brand as your own.
+Product name: **Vest AI** (decided 2026-12-11; the shipped UI and Google branding already use it). The package name, app title, and parts of these docs still say “AI Wardrobe” pending a rename sweep — see `docs/11_DECISIONS_AND_OPEN_QUESTIONS.md`. Visual style may be inspired by the reference; avoid shipping the original brand as your own.
