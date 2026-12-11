@@ -15,6 +15,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:ai_wardrobe_app/main.dart';
+import 'package:sembast/sembast_memory.dart';
+
 /// In-memory PKCE storage: gotrue's default flow requires asyncStorage to
 /// persist the code verifier between sign-up and the email confirmation.
 class _MemoryPkceStorage extends GotrueAsyncStorage {
@@ -56,6 +59,67 @@ void main() {
     );
   });
   tearDown(() => api.dispose());
+  testWidgets('guest opens starter outfit and can return to cloud login', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(500, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final factory = newDatabaseFactoryMemory();
+    final gate = CloudSessionGate(
+      client: api,
+      openGuestDatabase: (ref, name) async {
+        expect(name, 'vest_guest');
+        final db = await factory.openDatabase(name);
+        ref.onDispose(db.close);
+        return db;
+      },
+      child: const WardrobeApp(),
+    );
+    await tester.pumpWidget(gate);
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    await tester.tap(find.text('Continue as guest'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Suggest an outfit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Suggested outfit'), findsOneWidget);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guest wardrobe · Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Continue as guest'), findsOneWidget);
+    await tester.tap(find.text('Continue as guest'));
+    await tester.pumpAndSettle();
+    expect(find.text('Skip'), findsNothing);
+    expect(find.byTooltip('Suggest an outfit'), findsOneWidget);
+    expect(requests, 0);
+  });
+
+  testWidgets('a failed guest wardrobe can return to sign-in', (tester) async {
+    await tester.pumpWidget(
+      CloudSessionGate(
+        client: api,
+        openGuestDatabase: (_, _) async => throw StateError('Cannot open'),
+        child: const WardrobeApp(),
+      ),
+    );
+    final guest = find.text('Continue as guest');
+    await tester.ensureVisible(guest);
+    await tester.tap(guest);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Wardrobe unavailable'), findsOneWidget);
+    await tester.tap(find.text('Guest wardrobe · Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(guest, findsOneWidget);
+  });
+
   testWidgets('account form handles missing input and a rejected sign-in', (
     tester,
   ) async {

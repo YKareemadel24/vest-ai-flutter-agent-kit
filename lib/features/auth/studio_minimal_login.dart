@@ -8,6 +8,7 @@ class StudioMinimalLogin extends StatefulWidget {
     super.key,
     required this.onSignIn,
     required this.onGoogle,
+    this.onGuest,
     this.onForgotPassword,
     this.onCreateAccount,
     this.emailValidator,
@@ -18,6 +19,7 @@ class StudioMinimalLogin extends StatefulWidget {
 
   final Future<void> Function(String email, String password) onSignIn;
   final VoidCallback onGoogle;
+  final VoidCallback? onGuest;
   final ValueChanged<String>? onForgotPassword;
   final VoidCallback? onCreateAccount;
   final FormFieldValidator<String>? emailValidator;
@@ -284,6 +286,12 @@ class _StudioMinimalLoginState extends State<StudioMinimalLogin> {
                             onPressed: _busy ? null : widget.onGoogle,
                             child: const Text('Continue with Google'),
                           ),
+                          if (widget.onGuest != null)
+                            TextButton(
+                              style: link,
+                              onPressed: _busy ? null : widget.onGuest,
+                              child: const Text('Continue as guest'),
+                            ),
                           if (widget.onCreateAccount != null) ...[
                             const SizedBox(height: 8),
                             Wrap(

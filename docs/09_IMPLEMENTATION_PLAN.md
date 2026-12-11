@@ -44,6 +44,7 @@ P1-06 through P1-10 passed 26 automated tests and static analysis. Android debug
 
 - [x] **P2-01 Dev Supabase env:** setup auth, schema migration, private storage, RLS all user-owned tables.
 - [x] **P2-02 Sign-in/out and profile:** auth states, user preferences, error handling; demo mode remains possible for UI development.
+  - The welcome screen in account builds offers email sign-in, Google sign-in and a local guest wardrobe. Widget tests verify returning to the welcome screen from guest Settings and after a guest storage error.
   - Continue with Google requests account selection on every sign-in, including after sign-out. The launch test checks the OAuth prompt. Production redirects and Google branding require hosted verification.
   - Email confirmation now offers resend, spam-folder guidance and a sign-in check on return. Widget tests cover both pending and confirmed responses. Hosted inbox delivery still requires mail logs.
   - Studio Minimal login, Google OAuth launch, and email password recovery through password update are implemented and covered by widget tests. Hosted Google consent and email delivery still need device verification. Google now opens in the system browser on mobile so the custom-scheme callback can return to the app, and the local provider is enabled in `supabase/config.toml`.

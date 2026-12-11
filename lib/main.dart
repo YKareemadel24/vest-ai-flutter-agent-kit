@@ -85,9 +85,11 @@ class WardrobeApp extends ConsumerWidget {
               ),
             ),
             error: (_, _) => Scaffold(
-              bottomNavigationBar: ref.watch(cloudAccountProvider) == null
-                  ? null
-                  : const SafeArea(child: AccountTile()),
+              bottomNavigationBar:
+                  ref.watch(cloudAccountProvider) != null ||
+                      ref.watch(guestSignInProvider) != null
+                  ? const SafeArea(child: AccountTile())
+                  : null,
               body: SafeArea(
                 child: EmptyState(
                   title: 'Wardrobe unavailable',

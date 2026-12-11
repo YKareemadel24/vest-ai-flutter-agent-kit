@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sembast/sembast.dart' show Database;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme.dart';
@@ -90,14 +91,19 @@ class CloudSessionGate extends StatefulWidget {
     super.key,
     required this.client,
     required this.child,
+    this.openGuestDatabase = openWardrobeDatabase,
   });
+  final Future<Database> Function(Ref, String) openGuestDatabase;
   final SupabaseClient client;
   final Widget child;
   @override
   State<CloudSessionGate> createState() => _CloudSessionGateState();
 }
 
+final guestSignInProvider = Provider<VoidCallback?>((_) => null);
+
 class _CloudSessionGateState extends State<CloudSessionGate> {
+  bool guest = false;
   late final StreamSubscription<AuthState> subscription;
   String? recoveryOwner;
   String? linkError;
@@ -109,6 +115,7 @@ class _CloudSessionGateState extends State<CloudSessionGate> {
       (state) {
         setState(() {
           final owner = state.session?.user.id;
+          if (owner != null) guest = false;
           if (state.event == AuthChangeEvent.passwordRecovery) {
             recoveryOwner = owner;
           } else if (recoveryOwner != owner ||
@@ -136,6 +143,20 @@ class _CloudSessionGateState extends State<CloudSessionGate> {
   Widget build(BuildContext context) {
     final client = widget.client;
     final user = client.auth.currentUser;
+    if (user == null && guest && linkError == null) {
+      return ProviderScope(
+        key: const ValueKey('local-guest'),
+        overrides: [
+          databaseProvider.overrideWith(
+            (ref) => widget.openGuestDatabase(ref, 'vest_guest'),
+          ),
+          guestSignInProvider.overrideWithValue(
+            () => setState(() => guest = false),
+          ),
+        ],
+        child: widget.child,
+      );
+    }
     if (user == null || recoveryOwner == user.id) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -143,6 +164,12 @@ class _CloudSessionGateState extends State<CloudSessionGate> {
           key: ValueKey(recoveryOwner),
           client: client,
           linkError: linkError,
+          onGuest: user == null
+              ? () => setState(() {
+                  linkError = null;
+                  guest = true;
+                })
+              : null,
           onRecovered: recoveryOwner == null
               ? null
               : () => setState(() => recoveryOwner = null),
@@ -216,6 +243,16 @@ class AccountTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final client = ref.watch(cloudAccountProvider);
     if (client == null) {
+      final signIn = ref.watch(guestSignInProvider);
+      if (signIn != null) {
+        return ListTile(
+          title: const Text('Guest wardrobe · Sign in'),
+          subtitle: const Text(
+            'Guest items stay on this device. Sign in to open your separate cloud wardrobe.',
+          ),
+          onTap: signIn,
+        );
+      }
       return const ListTile(
         leading: Icon(Icons.inventory_2_outlined),
         title: Text('Local wardrobe'),
@@ -241,10 +278,12 @@ class SignInScreen extends StatefulWidget {
   const SignInScreen({
     super.key,
     required this.client,
+    this.onGuest,
     this.onRecovered,
     this.linkError,
   });
   final SupabaseClient client;
+  final VoidCallback? onGuest;
   final VoidCallback? onRecovered;
   final String? linkError;
   @override
@@ -393,6 +432,7 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget build(BuildContext context) {
     if (form == _AccountForm.login) {
       return StudioMinimalLogin(
+        onGuest: widget.onGuest,
         isSubmitting: busy,
         errorText: error ?? widget.linkError,
         onSignIn: (address, secret) => run(() async {

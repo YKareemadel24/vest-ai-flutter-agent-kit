@@ -26,13 +26,15 @@ Run `dart format .`, `flutter analyze`, and `flutter test` for verification. The
 
 ## Account mode and development backend
 
-The default build opens the existing offline wardrobe. Account mode starts with an empty, private wardrobe. To move existing items, create an encrypted backup in demo mode and explicitly restore it in the account. Restore replaces that account's wardrobe on every device.
+The default build opens the existing offline wardrobe. In an account-mode build, the Vest AI welcome screen offers email sign-in, **Continue with Google**, and **Continue as guest**. A guest wardrobe stays on the device. Use **Settings → Guest wardrobe · Sign in** to return to the welcome screen. Signed-in users open their private cloud wardrobe. To move local items to an account, create an encrypted backup and explicitly restore it in the account. Restore replaces that account's wardrobe on every device.
 
 For a disposable local backend, run `supabase start` with Docker available in the project root. The CLI applies the versioned migrations. For a hosted development project, apply `supabase/migrations/202611270001_wardrobe.sql` to a fresh project and enable email/password authentication. Use the project's URL and **public publishable key** to start the app:
 
 ```sh
 flutter run --dart-define=APP_ENV=dev --dart-define=SUPABASE_URL=<development-url> --dart-define=SUPABASE_PUBLISHABLE_KEY=<public-key>
 ```
+
+If those settings are already in your local `.env.dev.json`, launch the same account build with `flutter run --dart-define-from-file=.env.dev.json`.
 
 For Google sign-in, enable Google in Supabase Auth and enter the Google web OAuth client ID and secret there. Register the Supabase provider callback URL shown in the dashboard as an authorized redirect URI in Google Cloud. The consent page opens in the system browser on mobile because an in-app browser cannot follow the `aiwardrobe://login-callback` redirect. For local Supabase, `[auth.external.google]` is enabled in `supabase/config.toml`; export `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` before `supabase start`, then restart the stack. Hosted builds must also enable Google in the project dashboard with those same Google credentials.
 
