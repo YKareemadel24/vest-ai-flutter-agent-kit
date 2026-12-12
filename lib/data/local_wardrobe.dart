@@ -46,6 +46,19 @@ class WardrobeSnapshot implements WardrobeRepository, OutfitRepository {
 
   List<String> wornDates(String id) =>
       (_history[id]?.toList() ?? [])..sort((a, b) => b.compareTo(a));
+
+  int monthlyWearCount(String id, DateTime reference) {
+    final prefix =
+        '${reference.year.toString().padLeft(4, '0')}-${reference.month.toString().padLeft(2, '0')}-';
+    return _history[id]?.where((d) => d.startsWith(prefix)).length ?? 0;
+  }
+
+  List<Outfit> get favoriteOutfits =>
+      outfits.where((outfit) => outfit.isFavorite).toList();
+
+  bool isScheduledOn(DateTime day, String outfitId) =>
+      _plans[localDay(day)] == outfitId;
+
   @override
   Outfit? byId(String id) =>
       outfits.where((outfit) => outfit.id == id).firstOrNull;
@@ -115,7 +128,7 @@ class WardrobeSnapshot implements WardrobeRepository, OutfitRepository {
   }) {
     final recentItems = <String, int>{};
     final combinations = <String, int>{};
-    for (var offset = 1; offset <= 7; offset++) {
+    for (var offset = 1; offset <= preferences.restDays; offset++) {
       final key = localDay(DateTime(date.year, date.month, date.day - offset));
       final planned = byId(_plans[key] ?? '');
       final worn = _history.entries
@@ -124,13 +137,19 @@ class WardrobeSnapshot implements WardrobeRepository, OutfitRepository {
       final scheduled =
           planned?.pieces.map((p) => p.itemId) ?? const <String>[];
       if (planned != null) {
-        combinations.putIfAbsent(compositionKey(scheduled), () => 8 - offset);
+        combinations.putIfAbsent(
+          compositionKey(scheduled),
+          () => preferences.restDays + 1 - offset,
+        );
       }
       if (worn.isNotEmpty) {
-        combinations.putIfAbsent(compositionKey(worn), () => 8 - offset);
+        combinations.putIfAbsent(
+          compositionKey(worn),
+          () => preferences.restDays + 1 - offset,
+        );
       }
       for (final id in {...scheduled, ...worn}) {
-        recentItems.putIfAbsent(id, () => 8 - offset);
+        recentItems.putIfAbsent(id, () => preferences.restDays + 1 - offset);
       }
     }
     return recommendOutfits(
@@ -199,6 +218,13 @@ class WardrobeSnapshot implements WardrobeRepository, OutfitRepository {
               hasPhoto: item['photo'] as bool,
               assetPath: item['asset'] as String?,
               purchasePrice: _decodePrice(item),
+              garmentType: item['garmentType'] as String?,
+              seasons: List<String>.unmodifiable(
+                (item['seasons'] as List?)?.whereType<String>() ?? const [],
+              ),
+              style: item['style'] as String? ?? 'Casual',
+              pattern: item['pattern'] as String? ?? 'Solid',
+              warmthLevel: (item['warmthLevel'] as int? ?? 2).clamp(1, 5),
             ),
         ],
         [
@@ -210,6 +236,9 @@ class WardrobeSnapshot implements WardrobeRepository, OutfitRepository {
                 for (final piece in (look['pieces'] as List).cast<Map>())
                   OutfitPiece(piece['slot'] as String, piece['item'] as String),
               ]),
+              isFavorite: look['favorite'] as bool? ?? false,
+              style: look['style'] as String? ?? 'casual',
+              source: look['source'] as String? ?? 'manual',
             ),
         ],
         Map<String, String>.from(data['plans'] as Map),
@@ -239,6 +268,11 @@ class WardrobeSnapshot implements WardrobeRepository, OutfitRepository {
           'tags': item.tags,
           'photo': item.hasPhoto,
           'asset': item.assetPath,
+          if (item.garmentType != null) 'garmentType': item.garmentType,
+          if (item.seasons.isNotEmpty) 'seasons': item.seasons,
+          if (item.style != 'Casual') 'style': item.style,
+          if (item.pattern != 'Solid') 'pattern': item.pattern,
+          if (item.warmthLevel != 2) 'warmthLevel': item.warmthLevel,
           if (item.purchasePrice case final price?) ...{
             'priceCents': price.cents,
             'currency': price.currency,
@@ -250,6 +284,9 @@ class WardrobeSnapshot implements WardrobeRepository, OutfitRepository {
         {
           'id': look.id,
           'name': look.name,
+          if (look.isFavorite) 'favorite': true,
+          if (look.style != 'casual') 'style': look.style,
+          if (look.source != 'manual') 'source': look.source,
           'pieces': [
             for (final piece in look.pieces)
               {'slot': piece.slot, 'item': piece.itemId},
@@ -279,6 +316,7 @@ abstract interface class WardrobeStorage {
   });
   Future<WardrobeSnapshot> deleteGarment(String id);
   Future<WardrobeSnapshot> saveOutfit(Outfit outfit, {bool edit = false});
+  Future<WardrobeSnapshot> toggleFavoriteOutfit(String id);
   Future<WardrobeSnapshot> deleteOutfit(String id);
   Future<WardrobeSnapshot> schedule(
     DateTime day,
@@ -286,6 +324,11 @@ abstract interface class WardrobeStorage {
     required String? expected,
   });
   Future<WardrobeSnapshot> wear(String id, DateTime day);
+  Future<WardrobeSnapshot> wearOutfit(
+    String outfitId,
+    DateTime day, {
+    bool scheduleForDay = true,
+  });
   Future<int> fillOpenDays(
     DateTime start,
     Map<String, OutfitWeather> forecast, {
@@ -644,4 +687,55 @@ class LocalWardrobe implements WardrobeStorage {
           },
         );
       });
+
+  @override
+  Future<WardrobeSnapshot> toggleFavoriteOutfit(String id) => _change((
+    current,
+    _,
+  ) async {
+    final target = current.byId(id);
+    if (target == null) {
+      throw const WardrobeProblem('This outfit is no longer available.');
+    }
+    return WardrobeSnapshot(
+      current._garments,
+      [
+        for (final look in current.outfits)
+          look.id == id ? look.copyWith(isFavorite: !look.isFavorite) : look,
+      ],
+      current._plans,
+      current._history,
+    );
+  });
+
+  @override
+  Future<WardrobeSnapshot> wearOutfit(
+    String outfitId,
+    DateTime day, {
+    bool scheduleForDay = true,
+  }) => _change((current, _) async {
+    final outfit = current.byId(outfitId);
+    if (outfit == null) {
+      throw const WardrobeProblem('This outfit is no longer available.');
+    }
+    final garments = {for (final item in current._garments) item.id: item};
+    final dayKey = localDay(day);
+    final history = {
+      for (final entry in current._history.entries)
+        entry.key: Set<String>.from(entry.value),
+    };
+    for (final piece in outfit.pieces) {
+      if (!garments.containsKey(piece.itemId)) {
+        throw const WardrobeProblem(
+          'This outfit uses pieces missing from your wardrobe.',
+        );
+      }
+      history.putIfAbsent(piece.itemId, () => <String>{}).add(dayKey);
+    }
+    final plans = Map.of(current._plans);
+    if (scheduleForDay) {
+      plans[dayKey] = outfitId;
+    }
+    return WardrobeSnapshot(current._garments, current.outfits, plans, history);
+  });
 }

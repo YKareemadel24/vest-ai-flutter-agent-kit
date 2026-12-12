@@ -6,11 +6,11 @@ import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../data/local_wardrobe.dart';
 import '../../../data/wardrobe_providers.dart';
-import '../../wardrobe/domain/wardrobe.dart';
 import '../../outfits/domain/outfit.dart';
 import '../../outfits/presentation/outfit_details_screen.dart';
-import '../../weather/wardrobe_weather.dart';
+import '../../wardrobe/domain/wardrobe.dart';
 import '../../weather/style_preferences.dart';
+import '../../weather/wardrobe_weather.dart';
 
 final calendarDateProvider = NotifierProvider<CalendarDate, DateTime>(
   CalendarDate.new,
@@ -95,6 +95,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.vestColors;
     final selected = ref.watch(calendarDateProvider);
     final controller = ref.read(calendarDateProvider.notifier);
     final wardrobe = ref.watch(wardrobeProvider);
@@ -106,162 +107,208 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final firstColumn = DateTime(selected.year, selected.month).weekday % 7;
     final days = DateUtils.getDaysInMonth(selected.year, selected.month);
     final rows = ((firstColumn + days) / 7).ceil();
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Calendar'),
-        actions: [
-          IconButton(
-            tooltip: 'Fill 10 days',
-            icon: const Icon(Icons.auto_awesome_outlined),
-            onPressed: _planning || wardrobe.isEmpty
-                ? null
-                : () => _fillDates(selected),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 8, 12),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Previous month',
-                    onPressed: () => controller.moveMonth(-1),
-                    icon: const Icon(Icons.chevron_left),
-                  ),
-                  Expanded(
-                    child: Text(
-                      material.formatMonthYear(selected),
-                      textAlign: TextAlign.center,
-                      style: text.titleMedium,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Next month',
-                    onPressed: () => controller.moveMonth(1),
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  for (final weekday in const [
-                    'Sun',
-                    'Mon',
-                    'Tue',
-                    'Wed',
-                    'Thu',
-                    'Fri',
-                    'Sat',
-                  ])
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(weekday, style: text.labelMedium),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final height = (constraints.maxHeight / rows).clamp(
-                      92.0,
-                      116.0,
-                    );
-                    return GridView.builder(
-                      key: ValueKey((selected.year, selected.month)),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 7,
-                        mainAxisExtent: height,
-                      ),
-                      itemCount: firstColumn + days,
-                      itemBuilder: (context, index) {
-                        if (index < firstColumn) return const SizedBox.shrink();
-                        final date = DateTime(
-                          selected.year,
-                          selected.month,
-                          1 + index - firstColumn,
-                        );
-                        final outfit = repository.forDate(date);
-                        final items =
-                            outfit?.availablePieces(wardrobe) ??
-                            <ClothingItem>[];
-                        final hasPlan = outfit != null && items.isNotEmpty;
-                        final isSelected = selected == date;
-                        final dateKey = localDay(date);
-                        void onTap() {
-                          controller.select(date);
-                          context.push('/calendar/day?date=$dateKey');
-                        }
 
-                        return Semantics(
-                          key: ValueKey('calendar-$dateKey'),
-                          button: true,
-                          selected: isSelected,
-                          label:
-                              '${material.formatFullDate(date)}, ${hasPlan ? outfit.name : 'No outfit planned'}',
-                          excludeSemantics: true,
-                          onTap: onTap,
-                          child: InkWell(
-                            onTap: onTap,
-                            borderRadius: BorderRadius.circular(12),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 2,
-                                vertical: 4,
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      const SizedBox(width: 48),
+                      Expanded(
+                        child: Text(
+                          'Calendar',
+                          textAlign: TextAlign.center,
+                          style: text.titleLarge,
+                        ),
+                      ),
+                      CircleIconButton(
+                        icon: Icons.auto_awesome_outlined,
+                        tooltip: 'Fill 10 days',
+                        onPressed: _planning || wardrobe.isEmpty
+                            ? null
+                            : () => _fillDates(selected),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: colors.borderSoft),
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Previous month',
+                          onPressed: () => controller.moveMonth(-1),
+                          icon: const Icon(Icons.chevron_left),
+                        ),
+                        Expanded(
+                          child: Text(
+                            material.formatMonthYear(selected),
+                            textAlign: TextAlign.center,
+                            style: text.titleMedium,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Next month',
+                          onPressed: () => controller.moveMonth(1),
+                          icon: const Icon(Icons.chevron_right),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      for (final weekday in const [
+                        'Sun',
+                        'Mon',
+                        'Tue',
+                        'Wed',
+                        'Thu',
+                        'Fri',
+                        'Sat',
+                      ])
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(weekday, style: text.labelMedium),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final height = (constraints.maxHeight / rows).clamp(
+                          90.0,
+                          116.0,
+                        );
+                        return GridView.builder(
+                          key: ValueKey((selected.year, selected.month)),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 7,
+                                mainAxisExtent: height,
+                                mainAxisSpacing: 4,
+                                crossAxisSpacing: 4,
                               ),
-                              child: Column(
-                                children: [
-                                  Align(
-                                    alignment: AlignmentDirectional.centerStart,
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? AppColors.primarySoft
-                                            : Colors.transparent,
-                                        shape: BoxShape.circle,
-                                        border: isSelected
-                                            ? Border.all(
-                                                color: AppColors.primary,
-                                              )
-                                            : null,
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(4),
-                                        child: Text(
-                                          '${date.day}',
-                                          style: text.labelMedium,
-                                        ),
-                                      ),
-                                    ),
+                          itemCount: firstColumn + days,
+                          itemBuilder: (context, index) {
+                            if (index < firstColumn) {
+                              return const SizedBox.shrink();
+                            }
+                            final date = DateTime(
+                              selected.year,
+                              selected.month,
+                              1 + index - firstColumn,
+                            );
+                            final outfit = repository.forDate(date);
+                            final items =
+                                outfit?.availablePieces(wardrobe) ??
+                                <ClothingItem>[];
+                            final hasPlan = outfit != null && items.isNotEmpty;
+                            final isSelected = selected == date;
+                            final dateKey = localDay(date);
+                            void onTap() {
+                              controller.select(date);
+                              context.push('/calendar/day?date=$dateKey');
+                            }
+
+                            return Semantics(
+                              key: ValueKey('calendar-$dateKey'),
+                              button: true,
+                              selected: isSelected,
+                              label:
+                                  '${material.formatFullDate(date)}, ${hasPlan ? outfit.name : 'No outfit planned'}',
+                              excludeSemantics: true,
+                              onTap: onTap,
+                              child: Material(
+                                color: colors.surface,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  side: BorderSide(
+                                    color: isSelected
+                                        ? colors.primary
+                                        : colors.borderSoft,
+                                    width: isSelected ? 1.5 : 1,
                                   ),
-                                  Expanded(
-                                    child: hasPlan
-                                        ? OutfitPreview(items: items)
-                                        : const Center(
-                                            child: Icon(
-                                              Icons.add,
-                                              color: AppColors.textSecondary,
-                                              size: 16,
+                                ),
+                                child: InkWell(
+                                  onTap: onTap,
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 3,
+                                      vertical: 4,
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        Align(
+                                          alignment:
+                                              AlignmentDirectional.centerStart,
+                                          child: DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              color: isSelected
+                                                  ? colors.primary
+                                                  : Colors.transparent,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(4),
+                                              child: Text(
+                                                '${date.day}',
+                                                style: text.labelMedium
+                                                    ?.copyWith(
+                                                      fontSize: 11,
+                                                      color: isSelected
+                                                          ? Colors.white
+                                                          : colors.inkWarm,
+                                                    ),
+                                              ),
                                             ),
                                           ),
+                                        ),
+                                        Expanded(
+                                          child: hasPlan
+                                              ? OutfitPreview(items: items)
+                                              : Center(
+                                                  child: Icon(
+                                                    Icons.add,
+                                                    color: colors.textSecondary,
+                                                    size: 15,
+                                                  ),
+                                                ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ],
+                                ),
                               ),
-                            ),
-                          ),
+                            );
+                          },
                         );
                       },
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

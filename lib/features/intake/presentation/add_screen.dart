@@ -41,97 +41,136 @@ class _AddScreenState extends ConsumerState<AddScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.vestColors;
+    final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go('/home'),
-        ),
-        title: const Text('Add Clothing Item'),
-        centerTitle: true,
-      ),
+      backgroundColor: colors.background,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540),
-            child: CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 16),
-                  sliver: SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                maxWidth: 264,
-                                minHeight: 264,
-                              ),
-                              child: CustomPaint(
-                                painter: const _DashedFrame(),
-                                child: const Padding(
-                                  padding: EdgeInsets.all(24),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        Icons.camera_alt_outlined,
-                                        color: AppColors.primary,
-                                        size: 44,
-                                      ),
-                                      SizedBox(height: 16),
-                                      Text(
-                                        'Frame the clothing piece clearly with good lighting.',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: AppColors.textSecondary,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 48),
+                      Expanded(
+                        child: Text(
+                          'Add Clothing Item',
+                          textAlign: TextAlign.center,
+                          style: text.titleLarge,
+                        ),
+                      ),
+                      CircleIconButton(
+                        icon: Icons.close,
+                        tooltip: 'Back',
+                        onPressed: () => context.canPop()
+                            ? context.pop()
+                            : context.go('/home'),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          24,
+                          12,
+                          24,
+                          20,
+                        ),
+                        sliver: SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: Center(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 300,
+                                      minHeight: 280,
+                                    ),
+                                    child: CustomPaint(
+                                      painter: _DashedFrame(colors.primary),
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: colors.surfaceSoft,
+                                          borderRadius: BorderRadius.circular(
+                                            24,
+                                          ),
+                                        ),
+                                        padding: const EdgeInsets.all(24),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                              Icons.camera_alt_outlined,
+                                              color: colors.primary,
+                                              size: 46,
+                                            ),
+                                            const SizedBox(height: 16),
+                                            Text(
+                                              'Frame the clothing piece clearly with good lighting, laid flat on a bed, floor, or plain surface for best quality.',
+                                              textAlign: TextAlign.center,
+                                              style: text.bodyMedium?.copyWith(
+                                                color: colors.textSecondary,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
+                              const SizedBox(height: 24),
+                              if (widget.recoveryFailed)
+                                const Padding(
+                                  padding: EdgeInsets.only(bottom: 8),
+                                  child: Text(
+                                    'The previous photo could not be recovered. Choose it again.',
+                                  ),
+                                ),
+                              PrimaryButton(
+                                label: 'Take Photo',
+                                icon: Icons.camera_alt_outlined,
+                                onPressed: _picking
+                                    ? null
+                                    : () => _pick(camera: true),
+                              ),
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: colors.surface,
+                                  minimumSize: const Size(48, 52),
+                                ),
+                                icon: const Icon(Icons.photo_outlined),
+                                label: const Text('Choose from Photos'),
+                                onPressed: _picking
+                                    ? null
+                                    : () => _pick(camera: false),
+                              ),
+                              const SizedBox(height: 4),
+                              TextButton(
+                                onPressed: _picking
+                                    ? null
+                                    : () => context.push(
+                                        '/add/review?source=sample',
+                                      ),
+                                child: const Text('Use sample photo'),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 24),
-                        if (widget.recoveryFailed)
-                          const Padding(
-                            padding: EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              'The previous photo could not be recovered. Choose it again.',
-                            ),
-                          ),
-                        PrimaryButton(
-                          label: 'Take Photo',
-                          icon: Icons.camera_alt_outlined,
-                          onPressed: _picking
-                              ? null
-                              : () => _pick(camera: true),
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton.icon(
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                          ),
-                          icon: const Icon(Icons.photo_outlined),
-                          label: const Text('Choose from Photos'),
-                          onPressed: _picking
-                              ? null
-                              : () => _pick(camera: false),
-                        ),
-                        TextButton(
-                          onPressed: _picking
-                              ? null
-                              : () => context.push('/add/review?source=sample'),
-                          child: const Text('Use sample photo'),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -144,7 +183,8 @@ class _AddScreenState extends ConsumerState<AddScreen> {
 }
 
 class _DashedFrame extends CustomPainter {
-  const _DashedFrame();
+  const _DashedFrame(this.color);
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -156,9 +196,9 @@ class _DashedFrame extends CustomPainter {
         ),
       );
     final paint = Paint()
-      ..color = AppColors.primary
+      ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
+      ..strokeWidth = 1.6;
     final metric = border.computeMetrics().first;
     for (double offset = 0; offset < metric.length; offset += 12) {
       canvas.drawPath(metric.extractPath(offset, offset + 5), paint);
@@ -166,5 +206,5 @@ class _DashedFrame extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DashedFrame oldDelegate) => false;
+  bool shouldRepaint(_DashedFrame oldDelegate) => oldDelegate.color != color;
 }

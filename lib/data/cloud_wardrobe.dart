@@ -294,11 +294,22 @@ class CloudWardrobe implements WardrobeStorage {
   Future<WardrobeSnapshot> saveOutfit(Outfit outfit, {bool edit = false}) =>
       _change((s) => s.saveOutfit(outfit, edit: edit));
   @override
+  Future<WardrobeSnapshot> toggleFavoriteOutfit(String id) =>
+      _change((s) => s.toggleFavoriteOutfit(id));
+  @override
   Future<WardrobeSnapshot> deleteOutfit(String id) =>
       _change((s) => s.deleteOutfit(id));
   @override
   Future<WardrobeSnapshot> wear(String id, DateTime day) =>
       _change((s) => s.wear(id, day));
+  @override
+  Future<WardrobeSnapshot> wearOutfit(
+    String outfitId,
+    DateTime day, {
+    bool scheduleForDay = true,
+  }) => _change(
+    (s) => s.wearOutfit(outfitId, day, scheduleForDay: scheduleForDay),
+  );
   @override
   Future<WardrobeSnapshot> schedule(
     DateTime day,

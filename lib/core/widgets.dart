@@ -7,6 +7,72 @@ import '../data/wardrobe_providers.dart';
 import '../features/wardrobe/domain/wardrobe.dart';
 import 'theme.dart';
 
+class CircleIconButton extends StatelessWidget {
+  const CircleIconButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.iconColor,
+    this.backgroundColor,
+    this.size = 44,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Color? iconColor;
+  final Color? backgroundColor;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vestColors;
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        child: InkResponse(
+          onTap: onPressed,
+          radius: 24,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  color: backgroundColor ?? colors.surface,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: colors.borderSoft),
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.inkWarm.withValues(alpha: 0.05),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: onPressed == null
+                      ? colors.textSecondary.withValues(alpha: 0.4)
+                      : (iconColor ?? colors.inkWarm),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,
@@ -27,6 +93,7 @@ class PrimaryButton extends StatelessWidget {
             dimension: 18,
             child: CircularProgressIndicator(
               strokeWidth: 2,
+              color: Colors.white,
               semanticsLabel: 'Loading',
             ),
           )
@@ -114,37 +181,52 @@ class DatePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    final foreground = selected ? AppColors.inkNeutral : AppColors.inkWarm;
+    final colors = context.vestColors;
+    final foreground = selected ? Colors.white : colors.inkWarm;
+    final dayLabelColor = selected
+        ? Colors.white.withValues(alpha: 0.9)
+        : colors.textSecondary;
     final label = MaterialLocalizations.of(context).formatFullDate(date);
     return Semantics(
       button: true,
       selected: selected,
       label: '$label, ${planned ? 'outfit planned' : 'no outfit planned'}',
       child: Material(
-        color: selected ? AppColors.primary : Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
+        color: selected ? colors.primary : colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: selected ? colors.primary : colors.borderSoft,
+          ),
+        ),
+        elevation: selected ? 2 : 0,
+        shadowColor: colors.primary.withValues(alpha: 0.25),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(18),
           child: ExcludeSemantics(
             child: Container(
               alignment: Alignment.center,
-              constraints: const BoxConstraints(minWidth: 52),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              constraints: const BoxConstraints(minWidth: 56, minHeight: 74),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
                     weekdays[date.weekday - 1],
-                    style: TextStyle(fontSize: 12, color: foreground),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: dayLabelColor,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     '${date.day}',
                     style: TextStyle(
                       fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w700,
                       color: foreground,
                     ),
                   ),
@@ -154,7 +236,9 @@ class DatePill extends StatelessWidget {
                     height: 5,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: planned ? foreground : Colors.transparent,
+                      color: planned
+                          ? (selected ? Colors.white : colors.primary)
+                          : Colors.transparent,
                     ),
                   ),
                 ],
@@ -168,70 +252,93 @@ class DatePill extends StatelessWidget {
 }
 
 class ClothingTile extends StatelessWidget {
-  const ClothingTile({super.key, required this.item, required this.onTap});
+  const ClothingTile({
+    super.key,
+    required this.item,
+    required this.onTap,
+    this.monthlyWears,
+  });
   final ClothingItem item;
   final VoidCallback onTap;
+  final int? monthlyWears;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final colors = context.vestColors;
+    final countLabel = monthlyWears != null
+        ? '$monthlyWears this month'
+        : '${item.wearCount} ${item.wearCount == 1 ? 'wear' : 'wears'}';
     return Semantics(
       button: true,
-      label: '${item.name}. ${item.description} ${item.wearCount} wears.',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: ExcludeSemantics(
-          child: Padding(
-            padding: const EdgeInsets.all(6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: GarmentImage(item: item, thumbnail: true)),
-                const SizedBox(height: 8),
-                Text(
-                  item.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.inkWarm,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  item.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodySmall,
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${item.wearCount} ${item.wearCount == 1 ? 'wear' : 'wears'}',
-                        style: text.bodySmall,
-                      ),
-                    ),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color(
-                          int.parse(
-                            item.primaryColorHex.replaceFirst('#', 'ff'),
-                            radix: 16,
-                          ),
+      label: '${item.name}. ${item.description} $countLabel.',
+      child: Material(
+        color: colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: colors.borderSoft),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          countLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(fontSize: 11),
                         ),
-                        border: Border.all(color: AppColors.borderSoft),
                       ),
-                      child: const SizedBox.square(dimension: 12),
+                      const SizedBox(width: 6),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Color(
+                            int.parse(
+                              item.primaryColorHex.replaceFirst('#', 'ff'),
+                              radix: 16,
+                            ),
+                          ),
+                          border: Border.all(color: colors.borderSoft),
+                        ),
+                        child: const SizedBox.square(dimension: 12),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Expanded(child: GarmentImage(item: item, thumbnail: true)),
+                  const SizedBox(height: 8),
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: colors.inkWarm,
+                    ),
+                  ),
+                  if (item.description.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      item.description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: text.bodySmall?.copyWith(fontSize: 11),
                     ),
                   ],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -18,7 +18,7 @@ void main() {
   Future<void> openTab(WidgetTester tester, String label) async {
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text(label).last);
+    await tester.tap(find.byTooltip(label).last);
     await tester.pumpAndSettle();
   }
 
@@ -30,7 +30,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tailored trousers'));
     await tester.pumpAndSettle();
-    expect(find.text('Clothing Details'), findsOneWidget);
+    expect(find.text('Item Details'), findsOneWidget);
     expect(find.text('Bottoms'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -38,6 +38,8 @@ void main() {
     await tester.tap(find.byTooltip('Filter by category'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Footwear'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply filters'));
     await tester.pumpAndSettle();
     expect(find.text('No matching items'), findsOneWidget);
     await tester.tap(find.text('Reset filters'));
@@ -104,17 +106,17 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap(find.text('Add'));
+    await tap(find.byTooltip('Add'));
     await tap(find.text('Take Photo'));
     expect(find.text('Add Clothing Item'), findsOneWidget);
     await tap(find.text('Choose from Photos'));
-    expect(find.text('Review Clothing'), findsOneWidget);
+    expect(find.text('Review Piece'), findsOneWidget);
     await tap(find.text('Save item'));
     expect(find.text('Enter an item name.'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).first, 'Work shirt');
     await tap(find.text('Save item'));
     await tap(find.text('Work shirt'));
-    await tap(find.text('Edit item'));
+    await tap(find.byTooltip('Edit item'));
     await tester.enterText(
       find.byType(TextFormField).first,
       'Linen work shirt',
@@ -127,7 +129,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tap(find.text('Calendar'));
+    await tap(find.byTooltip('Calendar'));
     await tap(find.byKey(const ValueKey('calendar-2026-10-30')));
     await tap(find.text('Build new outfit'));
     await tester.enterText(find.byType(TextFormField), 'Friday look');
@@ -152,18 +154,12 @@ void main() {
     );
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.text('Wardrobe'),
-      ),
-    );
+    await tap(find.byTooltip('Wardrobe'));
     await tap(find.text('Linen work shirt'));
-    await tester.scrollUntilVisible(find.text('Delete item'), 180);
-    await tap(find.text('Delete item'));
+    await tap(find.byTooltip('Delete item'));
     await tap(find.text('Cancel'));
     expect(find.text('Linen work shirt'), findsOneWidget);
-    await tap(find.text('Delete item'));
+    await tap(find.byTooltip('Delete item'));
     await tap(find.text('Delete'));
     expect(find.text('Linen work shirt'), findsNothing);
     expect(

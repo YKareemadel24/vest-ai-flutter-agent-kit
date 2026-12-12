@@ -141,7 +141,8 @@ void main() {
     }
 
     await tap('Skip');
-    await tap('Add');
+    await tester.tap(find.byTooltip('Add'));
+    await tester.pumpAndSettle();
     await tap('Choose from Photos');
     expect(find.text('On-device cutout preview'), findsOneWidget);
     await tester.ensureVisible(find.text('Use color: #375379'));

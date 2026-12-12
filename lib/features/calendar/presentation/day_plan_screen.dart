@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
+import '../../../data/demo.dart' show ClothingItem, Outfit;
 import '../../../data/local_wardrobe.dart';
-import '../../weather/wardrobe_weather.dart';
-import '../../../data/demo.dart' show Outfit;
 import '../../../data/wardrobe_providers.dart';
+import '../../outfits/presentation/outfit_details_screen.dart';
+import '../../weather/wardrobe_weather.dart';
 
 class DayPlanScreen extends ConsumerStatefulWidget {
   const DayPlanScreen({super.key, required this.date});
@@ -76,8 +78,13 @@ class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.vestColors;
+    final text = Theme.of(context).textTheme;
     final repository = ref.watch(outfitRepositoryProvider);
+    final wardrobe = ref.watch(wardrobeProvider);
     final current = repository.forDate(widget.date);
+    final currentPieces =
+        current?.availablePieces(wardrobe) ?? <ClothingItem>[];
     final city = ref.watch(weatherCityProvider).value;
     final forecast = city == null ? null : ref.watch(forecastProvider(city));
     final stale =
@@ -86,63 +93,173 @@ class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
     final choices = repository.outfits
         .where((outfit) => outfit.id != current?.id)
         .toList();
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Outfit Plan')),
+      backgroundColor: colors.background,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 540),
-            child: ListView(
-              padding: const EdgeInsets.all(24),
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(
               children: [
-                Text(
-                  MaterialLocalizations.of(context).formatFullDate(widget.date),
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                Text(
-                  weather == null
-                      ? (forecast?.isLoading == true
-                            ? 'Loading forecast…'
-                            : stale
-                            ? 'Forecast expired · weather unavailable'
-                            : 'Forecast unavailable')
-                      : '${weather.low.round()}–${weather.high.round()}°C · Open-Meteo',
-                ),
-                const SizedBox(height: 12),
-                if (current == null)
-                  const Text('No outfit planned.')
-                else
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(current.name),
-                    subtitle: const Text('View outfit details'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => context.push('/outfits/${current.id}'),
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+                  child: Row(
+                    children: [
+                      CircleIconButton(
+                        icon: Icons.arrow_back,
+                        tooltip: 'Back',
+                        onPressed: () => context.canPop()
+                            ? context.pop()
+                            : context.go('/calendar'),
+                      ),
+                      Expanded(
+                        child: Text(
+                          'Outfit Plan',
+                          textAlign: TextAlign.center,
+                          style: text.titleLarge,
+                        ),
+                      ),
+                      const SizedBox(width: 48),
+                    ],
                   ),
-                const SizedBox(height: 16),
-                if (choices.isNotEmpty)
-                  PrimaryButton(
-                    label: current == null
-                        ? 'Choose saved outfit'
-                        : 'Change outfit',
-                    onPressed: _busy ? null : () => _choose(choices, current),
-                  ),
-                TextButton(
-                  onPressed: _busy
-                      ? null
-                      : () async {
-                          final id = await context.push<String>(
-                            '/outfits/build',
-                          );
-                          if (mounted && id != null) await _assign(id, current);
-                        },
-                  child: const Text('Build new outfit'),
                 ),
-                if (current != null)
-                  TextButton(
-                    onPressed: _busy ? null : () => _assign(null, current),
-                    child: const Text('Remove from date'),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      18,
+                      8,
+                      18,
+                      24,
+                    ),
+                    children: [
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                MaterialLocalizations.of(context)
+                                    .formatFullDate(widget.date),
+                                style: text.titleLarge,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                weather == null
+                                    ? (forecast?.isLoading == true
+                                          ? 'Loading forecast…'
+                                          : stale
+                                          ? 'Forecast expired · weather unavailable'
+                                          : 'Forecast unavailable')
+                                    : '${weather.low.round()}–${weather.high.round()}°C · Open-Meteo',
+                                style: text.bodySmall?.copyWith(
+                                  color: colors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Card(
+                        child: current == null
+                            ? Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Text(
+                                  'No outfit planned.',
+                                  style: text.bodyMedium,
+                                ),
+                              )
+                            : InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: () => context.push(
+                                  '/outfits/${current.id}?date=${localDay(widget.date)}',
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Row(
+                                    children: [
+                                      if (currentPieces.isNotEmpty)
+                                        Container(
+                                          width: 64,
+                                          height: 76,
+                                          padding: const EdgeInsets.all(4),
+                                          decoration: BoxDecoration(
+                                            color: colors.stageYellow,
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
+                                          ),
+                                          child: OutfitPreview(
+                                            items: currentPieces,
+                                          ),
+                                        ),
+                                      if (currentPieces.isNotEmpty)
+                                        const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              current.name,
+                                              style: text.titleMedium,
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'View outfit details',
+                                              style: text.bodySmall,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(Icons.chevron_right),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: 18),
+                      if (choices.isNotEmpty)
+                        PrimaryButton(
+                          label: current == null
+                              ? 'Choose saved outfit'
+                              : 'Change outfit',
+                          onPressed: _busy
+                              ? null
+                              : () => _choose(choices, current),
+                        ),
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: colors.surface,
+                          minimumSize: const Size(48, 50),
+                        ),
+                        onPressed: _busy
+                            ? null
+                            : () async {
+                                final id = await context.push<String>(
+                                  '/outfits/build',
+                                );
+                                if (mounted && id != null) {
+                                  await _assign(id, current);
+                                }
+                              },
+                        child: const Text('Build new outfit'),
+                      ),
+                      if (current != null) ...[
+                        const SizedBox(height: 6),
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () => _assign(null, current),
+                          child: const Text('Remove from date'),
+                        ),
+                      ],
+                    ],
                   ),
+                ),
               ],
             ),
           ),

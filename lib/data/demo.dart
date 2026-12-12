@@ -13,6 +13,11 @@ const demoPhotoItem = ClothingItem(
   '#CB8E9F',
   ['pink', 'casual', 'summer'],
   2,
+  garmentType: 'T-Shirt',
+  seasons: ['Summer', 'Spring'],
+  style: 'Casual',
+  pattern: 'Solid',
+  warmthLevel: 1,
 );
 
 class DemoWardrobe implements WardrobeRepository {
@@ -27,6 +32,11 @@ class DemoWardrobe implements WardrobeRepository {
       '#444347',
       ['charcoal', 'formal'],
       4,
+      garmentType: 'Trousers',
+      seasons: ['Autumn', 'Winter', 'Spring'],
+      style: 'Formal',
+      pattern: 'Solid',
+      warmthLevel: 3,
     ),
     ClothingItem(
       'chinos',
@@ -36,6 +46,11 @@ class DemoWardrobe implements WardrobeRepository {
       '#D8CBB4',
       ['cream', 'casual'],
       3,
+      garmentType: 'Trousers',
+      seasons: ['Spring', 'Summer', 'Autumn'],
+      style: 'Casual',
+      pattern: 'Solid',
+      warmthLevel: 2,
     ),
     ClothingItem(
       'hoodie',
@@ -45,6 +60,11 @@ class DemoWardrobe implements WardrobeRepository {
       '#474649',
       ['grey', 'casual', 'winter'],
       5,
+      garmentType: 'Hoodie',
+      seasons: ['Autumn', 'Winter'],
+      style: 'Casual',
+      pattern: 'Solid',
+      warmthLevel: 4,
     ),
     ClothingItem(
       'blazer',
@@ -54,6 +74,11 @@ class DemoWardrobe implements WardrobeRepository {
       '#AD885F',
       ['brown', 'formal'],
       1,
+      garmentType: 'Blazer',
+      seasons: ['Autumn', 'Spring'],
+      style: 'Formal',
+      pattern: 'Solid',
+      warmthLevel: 3,
     ),
     ClothingItem(
       'linen-shirt',
@@ -63,6 +88,11 @@ class DemoWardrobe implements WardrobeRepository {
       '#E8E3D7',
       ['white', 'summer', 'linen'],
       3,
+      garmentType: 'Shirt',
+      seasons: ['Summer', 'Spring'],
+      style: 'Casual',
+      pattern: 'Solid',
+      warmthLevel: 1,
     ),
     demoPhotoItem,
     ClothingItem(
@@ -73,6 +103,11 @@ class DemoWardrobe implements WardrobeRepository {
       '#343438',
       ['black', 'casual'],
       7,
+      garmentType: 'Shoes',
+      seasons: ['Spring', 'Summer', 'Autumn'],
+      style: 'Casual',
+      pattern: 'Solid',
+      warmthLevel: 2,
     ),
     ClothingItem(
       'boots',
@@ -82,6 +117,11 @@ class DemoWardrobe implements WardrobeRepository {
       '#AA764A',
       ['brown', 'autumn'],
       2,
+      garmentType: 'Shoes',
+      seasons: ['Autumn', 'Winter'],
+      style: 'Casual',
+      pattern: 'Solid',
+      warmthLevel: 3,
     ),
     ClothingItem(
       'sage-tee',
@@ -91,6 +131,11 @@ class DemoWardrobe implements WardrobeRepository {
       '#919980',
       ['green', 'casual', 'summer'],
       2,
+      garmentType: 'T-Shirt',
+      seasons: ['Summer', 'Spring'],
+      style: 'Casual',
+      pattern: 'Solid',
+      warmthLevel: 1,
     ),
     ClothingItem(
       'jeans',
@@ -100,6 +145,11 @@ class DemoWardrobe implements WardrobeRepository {
       '#273443',
       ['blue', 'casual'],
       6,
+      garmentType: 'Jeans',
+      seasons: ['Spring', 'Autumn', 'Winter'],
+      style: 'Casual',
+      pattern: 'Solid',
+      warmthLevel: 3,
     ),
     ClothingItem(
       'sweater',
@@ -109,6 +159,11 @@ class DemoWardrobe implements WardrobeRepository {
       '#DAD1BC',
       ['ivory', 'winter'],
       1,
+      garmentType: 'Sweater',
+      seasons: ['Autumn', 'Winter'],
+      style: 'Casual',
+      pattern: 'Solid',
+      warmthLevel: 4,
     ),
     ClothingItem(
       'scarf',
@@ -118,6 +173,11 @@ class DemoWardrobe implements WardrobeRepository {
       '#65343C',
       ['red', 'winter'],
       0,
+      garmentType: 'Hijab / Scarf',
+      seasons: ['Autumn', 'Winter'],
+      style: 'Casual',
+      pattern: 'Solid',
+      warmthLevel: 3,
     ),
   ];
 }
@@ -126,21 +186,33 @@ class DemoOutfits implements OutfitRepository {
   const DemoOutfits();
   @override
   List<Outfit> get outfits => const [
-    Outfit('linen-days', 'Linen days', [
-      OutfitPiece('Top', 'linen-shirt'),
-      OutfitPiece('Bottom', 'chinos'),
-      OutfitPiece('Footwear', 'sneakers'),
-    ]),
-    Outfit('rose-denim', 'Rose and denim', [
-      OutfitPiece('Top', 'pink-tee'),
-      OutfitPiece('Bottom', 'jeans'),
-      OutfitPiece('Footwear', 'boots'),
-    ]),
+    Outfit(
+      'linen-days',
+      'Linen days',
+      [
+        OutfitPiece('Top', 'linen-shirt'),
+        OutfitPiece('Bottom', 'chinos'),
+        OutfitPiece('Footwear', 'sneakers'),
+      ],
+      isFavorite: true,
+      style: 'casual',
+    ),
+    Outfit(
+      'rose-denim',
+      'Rose and denim',
+      [
+        OutfitPiece('Top', 'pink-tee'),
+        OutfitPiece('Bottom', 'jeans'),
+        OutfitPiece('Footwear', 'boots'),
+      ],
+      isFavorite: true,
+      style: 'casual',
+    ),
     Outfit('city-layers', 'City layers', [
       OutfitPiece('Top', 'hoodie'),
       OutfitPiece('Bottom', 'trousers'),
       OutfitPiece('Footwear', 'sneakers'),
-    ]),
+    ], style: 'casual'),
   ];
 
   @override

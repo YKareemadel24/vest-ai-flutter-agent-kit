@@ -10,6 +10,7 @@ import '../features/auth/cloud_account.dart';
 import '../features/backup/presentation/wardrobe_backup_screen.dart';
 import '../features/calendar/presentation/calendar_screen.dart';
 import '../features/calendar/presentation/day_plan_screen.dart';
+import '../features/favorites/presentation/favorites_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/intake/presentation/add_screen.dart';
 import '../features/intake/presentation/review_screen.dart';
@@ -17,6 +18,7 @@ import '../features/outfits/presentation/outfit_details_screen.dart';
 import '../features/outfits/presentation/outfit_builder_screen.dart';
 import '../features/wardrobe/presentation/clothing_details_screen.dart';
 import '../features/wardrobe/presentation/wardrobe_screen.dart';
+import '../features/weather/style_settings.dart';
 import '../features/weather/weather_settings.dart';
 import '../features/onboarding/welcome_guide.dart';
 import 'app_shell.dart';
@@ -83,6 +85,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      GoRoute(path: '/favorites', builder: (_, _) => const FavoritesScreen()),
       GoRoute(
         path: '/outfits/build',
         builder: (_, _) => const OutfitBuilderScreen(),
@@ -100,8 +103,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/outfits/:id',
-        builder: (_, state) =>
-            OutfitDetailsScreen(id: state.pathParameters['id']!),
+        builder: (_, state) {
+          final raw = state.uri.queryParameters['date'];
+          final parsed = raw == null ? null : DateTime.tryParse(raw);
+          final validDate =
+              parsed != null && parsed.toIso8601String().split('T').first == raw
+              ? parsed
+              : null;
+          return OutfitDetailsScreen(
+            id: state.pathParameters['id']!,
+            date: validDate,
+          );
+        },
         routes: [
           GoRoute(
             path: 'edit',
@@ -115,19 +128,37 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, _) => Scaffold(
           appBar: AppBar(title: const Text('Settings')),
           body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                const AccountTile(),
-                ListTile(
-                  leading: const Icon(Icons.lock_outline),
-                  title: const Text('Wardrobe backup'),
-                  subtitle: const Text('Create or restore an encrypted file.'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/settings/backup'),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    const Card(child: AccountTile()),
+                    const SizedBox(height: 12),
+                    const ThemeSettingsCard(),
+                    const SizedBox(height: 12),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.lock_outline),
+                        title: const Text('Wardrobe backup'),
+                        subtitle: const Text(
+                          'Create or restore an encrypted file.',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/settings/backup'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(12),
+                        child: WeatherSettings(),
+                      ),
+                    ),
+                  ],
                 ),
-                const WeatherSettings(),
-              ],
+              ),
             ),
           ),
         ),

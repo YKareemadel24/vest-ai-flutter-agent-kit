@@ -9,6 +9,7 @@ import 'core/theme.dart';
 import 'core/widgets.dart';
 import 'data/wardrobe_providers.dart';
 import 'features/intake/data/clothing_photos.dart';
+import 'features/weather/style_preferences.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -69,10 +70,12 @@ class WardrobeApp extends ConsumerWidget {
         }
       });
     }
+    final themeId =
+        ref.watch(stylePreferencesProvider).value?.themeId ?? 'terracotta';
     return MaterialApp.router(
-      title: 'AI Wardrobe',
+      title: 'Vest AI',
       debugShowCheckedModeBanner: false,
-      theme: wardrobeTheme(),
+      theme: wardrobeTheme(paletteId: themeId),
       builder: (context, child) => ref
           .watch(wardrobeSnapshotProvider)
           .when(

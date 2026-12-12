@@ -51,6 +51,11 @@ class ClothingItem {
     this.hasPhoto = false,
     this.assetPath,
     this.purchasePrice,
+    this.garmentType,
+    this.seasons = const [],
+    this.style = 'Casual',
+    this.pattern = 'Solid',
+    this.warmthLevel = 2,
   });
 
   final String id, name, description, category, primaryColorHex;
@@ -59,6 +64,11 @@ class ClothingItem {
   final bool hasPhoto;
   final String? assetPath;
   final PurchasePrice? purchasePrice;
+  final String? garmentType;
+  final List<String> seasons;
+  final String style;
+  final String pattern;
+  final int warmthLevel;
   String get imagePath => assetPath ?? 'assets/demo/$id.png';
 
   ClothingItem copyWith({
@@ -68,6 +78,12 @@ class ClothingItem {
     String? primaryColorHex,
     List<String>? tags,
     int? wearCount,
+    PurchasePrice? purchasePrice,
+    String? garmentType,
+    List<String>? seasons,
+    String? style,
+    String? pattern,
+    int? warmthLevel,
   }) => ClothingItem(
     id,
     name ?? this.name,
@@ -78,9 +94,43 @@ class ClothingItem {
     wearCount ?? this.wearCount,
     hasPhoto: hasPhoto,
     assetPath: assetPath,
-    purchasePrice: purchasePrice,
+    purchasePrice: purchasePrice ?? this.purchasePrice,
+    garmentType: garmentType ?? this.garmentType,
+    seasons: List.unmodifiable(seasons ?? this.seasons),
+    style: style ?? this.style,
+    pattern: pattern ?? this.pattern,
+    warmthLevel: (warmthLevel ?? this.warmthLevel).clamp(1, 5),
   );
 }
+
+const garmentTypeToCategory = <String, String>{
+  'Hijab / Scarf': 'Headwear',
+  'Abaya': 'Dresses',
+  'Dress': 'Dresses',
+  'Long Chemise': 'Tops',
+  'Blouse': 'Tops',
+  'Chemise': 'Tops',
+  'Shirt': 'Tops',
+  'T-Shirt': 'Tops',
+  'Sweater': 'Tops',
+  'Cardigan': 'Tops',
+  'Cape': 'Outerwear',
+  'Denim': 'Outerwear',
+  'Jacket': 'Outerwear',
+  'Hoodie': 'Tops',
+  'Blazer': 'Outerwear',
+  'Casual Suit': 'Outerwear',
+  'Suit': 'Outerwear',
+  'Skirt': 'Bottoms',
+  'Trousers': 'Bottoms',
+  'Jeans': 'Bottoms',
+  'Shoes': 'Footwear',
+  'Handbag': 'Accessories',
+};
+
+const garmentSeasons = ['Summer', 'Autumn', 'Winter', 'Spring'];
+const garmentStyles = ['Casual', 'Formal', 'Sport', 'Other'];
+const garmentPatterns = ['Solid', 'Striped', 'Printed', 'Other'];
 
 const categoryBySlot = {
   'Top': 'Tops',

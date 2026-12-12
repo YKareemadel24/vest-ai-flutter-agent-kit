@@ -152,7 +152,9 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        await tap('Add');
+        await tester.ensureVisible(find.byTooltip('Add'));
+        await tester.tap(find.byTooltip('Add'));
+        await tester.pumpAndSettle();
         await tap('Choose from Photos');
         expect(processor.requests, isEmpty);
         final count = scope.read(wardrobeProvider).length;
@@ -174,6 +176,7 @@ void main() {
             {
               'name': 'Model suggestion',
               'category': 'Dresses',
+              'primary_color_hex': '#ABCDEF',
               'style_tags': ['casual'],
             },
           ),
@@ -188,11 +191,18 @@ void main() {
         if (!manual) {
           await tap('Use category: Dresses');
           await tap('Add tag: casual');
+          await tap('Use color: #ABCDEF');
+          await tester.enterText(
+            find.widgetWithText(TextFormField, 'Color hex code'),
+            '#112233',
+          );
         }
         await tap('Save item');
         final item = scope
             .read(wardrobeProvider)
             .singleWhere((item) => item.id == first.item);
+        expect(scope.read(wardrobeProvider).length, count + 1);
+        if (!manual) expect(item.primaryColorHex, '#112233');
         expect(item.name, 'My garment');
         expect(item.category, manual ? 'Tops' : 'Dresses');
         expect(item.tags, manual ? isEmpty : contains('casual'));

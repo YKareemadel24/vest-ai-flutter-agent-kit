@@ -277,12 +277,17 @@ OutfitChoices recommendOutfits(
           ? 0.0
           : 1 -
                 garments
-                        .map((i) => (recentItems[i.id] ?? 0).clamp(0, 7))
+                        .map(
+                          (i) => (recentItems[i.id] ?? 0).clamp(
+                            0,
+                            preferences.restDays,
+                          ),
+                        )
                         .reduce((a, b) => a + b) /
-                    (7 * garments.length);
+                    (preferences.restDays * garments.length);
       if (rotation == 1) {
         explanations[OutfitReason.rotation] =
-            'These pieces have no recent wear or plans in the last week.';
+            'These pieces have no recent wear or plans in the past ${preferences.restDays} days.';
       }
       final score =
           30 * thermal +
@@ -306,6 +311,7 @@ OutfitChoices recommendOutfits(
               item.id,
             ),
         ],
+        source: 'ai',
       );
       looks.add((
         outfit: outfit,

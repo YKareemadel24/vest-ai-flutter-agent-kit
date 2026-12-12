@@ -92,7 +92,7 @@ void main() {
       expect(find.text('October 2026'), findsOneWidget);
       expect(container.read(calendarDateProvider), tomorrow);
       await tapVisible(tester, find.byTooltip('Next month'));
-      await tapVisible(tester, find.text('Home'));
+      await tapVisible(tester, find.byTooltip('Home'));
       await tapVisible(tester, find.text('View Full Calendar'));
       expect(find.text('October 2026'), findsOneWidget);
       expect(container.read(calendarDateProvider), tomorrow);
@@ -125,7 +125,7 @@ void main() {
     await tapVisible(tester, find.text('View Outfit Details'));
     expect(find.text(swappedName), findsNothing);
     await tapVisible(tester, find.text('Save outfit'));
-    expect(find.text('Edit outfit'), findsOneWidget);
+    expect(find.byTooltip('Edit outfit'), findsOneWidget);
     expect(
       container.read(outfitRepositoryProvider).forDate(demoToday)!.id,
       planned.id,
@@ -140,7 +140,7 @@ void main() {
         tester.element(find.byType(WardrobeApp)),
       );
       final repo = container.read(outfitRepositoryProvider);
-      await tapVisible(tester, find.text('Calendar'));
+      await tapVisible(tester, find.byTooltip('Calendar'));
       expect(find.text('November 2026'), findsOneWidget);
       final first = find.byKey(const ValueKey('calendar-2026-11-01'));
       final saturday = find.byKey(const ValueKey('calendar-2026-11-07'));
@@ -181,7 +181,7 @@ void main() {
         tester.element(find.byType(WardrobeApp)),
       );
       final dateCell = find.byKey(const ValueKey('calendar-2026-10-28'));
-      await tapVisible(tester, find.text('Calendar'));
+      await tapVisible(tester, find.byTooltip('Calendar'));
       await tapVisible(tester, dateCell);
       await tapVisible(tester, find.text('Change outfit'));
       await tapVisible(tester, find.text('Rose and denim'));

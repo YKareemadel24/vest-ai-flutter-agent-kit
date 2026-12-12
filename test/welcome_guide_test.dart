@@ -1,3 +1,4 @@
+import 'package:ai_wardrobe_app/app/app_shell.dart';
 import 'package:ai_wardrobe_app/data/wardrobe_providers.dart';
 import 'package:ai_wardrobe_app/main.dart';
 import 'package:flutter/material.dart';
@@ -41,9 +42,9 @@ void main() {
           expect(find.text('Plan what to wear'), findsOneWidget);
           await tap('Continue');
         }
-        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.byType(VestBottomBar), findsOneWidget);
         await launch();
-        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.byType(VestBottomBar), findsOneWidget);
         expect(find.text('Welcome to Vest AI'), findsNothing);
       },
     );

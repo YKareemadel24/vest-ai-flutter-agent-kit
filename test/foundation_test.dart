@@ -1,3 +1,4 @@
+import 'package:ai_wardrobe_app/app/app_shell.dart';
 import 'package:ai_wardrobe_app/core/widgets.dart';
 import 'package:ai_wardrobe_app/data/demo.dart';
 
@@ -37,8 +38,8 @@ void main() {
     Future<void> selectTab(String label) async {
       await tester.tap(
         find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.text(label),
+          of: find.byType(VestBottomBar),
+          matching: find.byTooltip(label),
         ),
       );
       await tester.pumpAndSettle();
@@ -86,20 +87,20 @@ void main() {
         for (final tab in ['Calendar', 'Wardrobe', 'Add']) {
           await tester.tap(
             find.descendant(
-              of: find.byType(NavigationBar),
-              matching: find.text(tab),
+              of: find.byType(VestBottomBar),
+              matching: find.byTooltip(tab),
             ),
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         }
-        expect(find.byType(NavigationBar), findsNothing);
+        expect(find.byType(VestBottomBar), findsNothing);
         await tester.pageBack();
         await tester.pumpAndSettle();
         expect(
           tester
-              .widget<NavigationBar>(find.byType(NavigationBar))
+              .widget<VestBottomBar>(find.byType(VestBottomBar))
               .selectedIndex,
           2,
         );

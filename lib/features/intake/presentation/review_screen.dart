@@ -6,11 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/theme.dart';
 import '../../../core/widgets.dart';
 import '../../../data/demo.dart';
 import '../../../data/local_wardrobe.dart';
 import '../../../data/wardrobe_providers.dart';
 import '../../auth/cloud_account.dart';
+import '../../weather/style_preferences_model.dart';
 import '../data/clothing_photos.dart';
 import '../data/clothing_processing.dart';
 import '../data/garment_cutout.dart';
@@ -23,39 +25,73 @@ class ReviewScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.vestColors;
+    final text = Theme.of(context).textTheme;
     final item = editId == null
         ? null
         : ref
               .watch(wardrobeProvider)
               .where((item) => item.id == editId)
               .firstOrNull;
+    final title = editId == null ? 'Review Piece' : 'Edit Details';
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(editId == null ? 'Review Clothing' : 'Edit Clothing'),
-      ),
+      backgroundColor: colors.background,
       body: SafeArea(
-        child: item == null && photo == null && !sample
-            ? EmptyState(
-                title: editId == null
-                    ? 'Choose a photo first'
-                    : 'Item unavailable',
-                message: editId == null
-                    ? 'Choose an image to start.'
-                    : 'This garment is no longer in your wardrobe.',
-                actionLabel: editId == null ? 'Choose photo' : 'View wardrobe',
-                onAction: () =>
-                    context.go(editId == null ? '/add' : '/wardrobe'),
-              )
-            : Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 540),
-                  child: _ClothingForm(
-                    item: item,
-                    photo: photo,
-                    sample: sample,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+                  child: Row(
+                    children: [
+                      CircleIconButton(
+                        icon: Icons.arrow_back,
+                        tooltip: 'Back',
+                        onPressed: () => context.canPop()
+                            ? context.pop()
+                            : context.go(editId == null ? '/add' : '/wardrobe'),
+                      ),
+                      Expanded(
+                        child: Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: text.titleLarge,
+                        ),
+                      ),
+                      CircleIconButton(
+                        icon: Icons.close,
+                        tooltip: 'Close',
+                        onPressed: () => context.go(
+                          editId == null ? '/home' : '/wardrobe/$editId',
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
+                Expanded(
+                  child: item == null && photo == null && !sample
+                      ? EmptyState(
+                          title: editId == null
+                              ? 'Choose a photo first'
+                              : 'Item unavailable',
+                          message: editId == null
+                              ? 'Choose an image to start.'
+                              : 'This garment is no longer in your wardrobe.',
+                          actionLabel: editId == null
+                              ? 'Choose photo'
+                              : 'View wardrobe',
+                          onAction: () =>
+                              context.go(editId == null ? '/add' : '/wardrobe'),
+                        )
+                      : _ClothingForm(item: item, photo: photo, sample: sample),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -77,6 +113,7 @@ class _ClothingForm extends ConsumerStatefulWidget {
 
 class _ClothingFormState extends ConsumerState<_ClothingForm> {
   final _form = GlobalKey<FormState>();
+  final _editSectionKey = GlobalKey();
   late final _id = widget.item?.id ?? const Uuid().v4();
   ClothingItem? get _defaults =>
       widget.item ?? (widget.sample ? demoPhotoItem : null);
@@ -93,6 +130,12 @@ class _ClothingFormState extends ConsumerState<_ClothingForm> {
     text: _defaults?.purchasePrice?.currency,
   );
   late String _category = _defaults?.category ?? 'Tops';
+  late String? _garmentType = _defaults?.garmentType;
+  late final Set<String> _seasons = {...?_defaults?.seasons};
+  late String _style = _defaults?.style ?? 'Casual';
+  late String _pattern = _defaults?.pattern ?? 'Solid';
+  late int _warmthLevel = _defaults?.warmthLevel ?? 2;
+
   late Uint8List? _photo = widget.photo;
   Uint8List? _cutout;
   String? _cutoutColor;
@@ -206,7 +249,13 @@ class _ClothingFormState extends ConsumerState<_ClothingForm> {
       if (category is String &&
           categoryBySlot.containsValue(category) &&
           category != _category)
-        suggestion('Use category: $category', () => _category = category),
+        suggestion('Use category: $category', () {
+          _category = category;
+          if (_garmentType != null &&
+              garmentTypeToCategory[_garmentType] != category) {
+            _garmentType = null;
+          }
+        }),
       if (color is String &&
           clothingColorPattern.hasMatch(color) &&
           color != _color.text)
@@ -282,6 +331,11 @@ class _ClothingFormState extends ConsumerState<_ClothingForm> {
               hasPhoto: _photo != null || widget.item?.hasPhoto == true,
               assetPath: _defaults?.imagePath,
               purchasePrice: PurchasePrice.parse(_price.text, _currency.text),
+              garmentType: _garmentType,
+              seasons: List.unmodifiable(_seasons.toList()),
+              style: _style,
+              pattern: _pattern,
+              warmthLevel: _warmthLevel,
             ),
             edit: widget.item != null,
             photo: _selectedPhoto,
@@ -302,182 +356,643 @@ class _ClothingFormState extends ConsumerState<_ClothingForm> {
     }
   }
 
+  void _scrollToEditSection() {
+    final target = _editSectionKey.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => Form(
-    key: _form,
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+  Widget build(BuildContext context) {
+    final colors = context.vestColors;
+    final text = Theme.of(context).textTheme;
+    return Form(
+      key: _form,
+      child: SingleChildScrollView(
+        padding: const EdgeInsetsDirectional.fromSTEB(18, 6, 18, 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_photo != null) ...[
+                      Text(
+                        'Background Cutout',
+                        textAlign: TextAlign.center,
+                        style: text.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          _processing
+                              ? 'Preparing cutout. You can save the original now.'
+                              : _cutout == null
+                              ? 'Original photo. A cutout works best on a plain or evenly lit background.'
+                              : _showCutout
+                              ? _cutoutProcessed
+                                    ? 'Cutout preview'
+                                    : 'On-device cutout preview'
+                              : 'Original photo',
+                          textAlign: TextAlign.center,
+                          style: text.bodySmall,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    SizedBox(
+                      height: 180,
+                      child: _photo != null
+                          ? Image.memory(
+                              _selectedPhoto!,
+                              fit: BoxFit.contain,
+                              semanticLabel: 'Selected garment photo',
+                            )
+                          : GarmentImage(item: _defaults!),
+                    ),
+                    if (_cutout != null)
+                      Center(
+                        child: TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () =>
+                                    setState(() => _showCutout = !_showCutout),
+                          child: Text(
+                            _showCutout ? 'Use original photo' : 'Use cutout',
+                          ),
+                        ),
+                      ),
+                    if (_cutout != null &&
+                        _reviewed == null &&
+                        _cutoutColor != null &&
+                        _cutoutColor != _color.text)
+                      Center(
+                        child: ActionChip(
+                          label: Text('Use color: $_cutoutColor'),
+                          onPressed: _busy
+                              ? null
+                              : () =>
+                                    setState(() => _color.text = _cutoutColor!),
+                        ),
+                      ),
+                    if (widget.sample)
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text('Sample photo', style: text.bodySmall),
+                        ),
+                      ),
+                    if (widget.item == null && _photo != null)
+                      if (ref.watch(clothingProcessingProvider)
+                          case final service?) ...[
+                        const SizedBox(height: 8),
+                        if (_reviewed == null && !_waiting) ...[
+                          Text(
+                            const String.fromEnvironment(
+                              'CLOTHING_PROCESSOR_DISCLOSURE',
+                              defaultValue:
+                                  'Upload a garment-only photo to your private wardrobe storage. '
+                                  'remove.bg receives the photo for background removal. When labeling is enabled, '
+                                  'OpenAI receives a thumbnail to suggest labels. You can also enter details manually.',
+                            ),
+                            style: text.bodySmall,
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton(
+                            onPressed: _busy ? null : () => _process(service),
+                            child: Text(
+                              _attempted
+                                  ? 'Retry photo processing'
+                                  : 'Upload and process photo',
+                            ),
+                          ),
+                        ],
+                        if (_remoteStatus != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                _remoteStatus!,
+                                textAlign: TextAlign.center,
+                                style: text.bodySmall,
+                              ),
+                            ),
+                          ),
+                        if (_waiting)
+                          TextButton(
+                            onPressed: () => setState(() {
+                              _generation++;
+                              _waiting = false;
+                              _remoteStatus = 'Manual entry selected. An uploaded job may finish in the background.';
+                            }),
+                            child: const Text('Continue manually'),
+                          ),
+                        if (_reviewed != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: _suggestions(_reviewed!.attributes),
+                            ),
+                          ),
+                      ],
+                    Center(
+                      child: TextButton(
+                        onPressed: _busy ? null : _replacePhoto,
+                        child: const Text('Choose a different photo'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (widget.item == null) ...[
+              const SizedBox(height: 12),
+              Material(
+                color: colors.primarySoft,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(color: colors.borderSoft),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: _scrollToEditSection,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.edit_outlined,
+                          size: 18,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Tap here to edit piece details manually',
+                            style: text.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: colors.inkWarm,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _SummaryPill(label: 'Style', value: _style),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _SummaryPill(label: 'Pattern', value: _pattern),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _SummaryPill(
+                      label: 'Warmth Level',
+                      value: '$_warmthLevel/5',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _SummaryPill(
+                      label: 'Seasons',
+                      value: _seasons.isEmpty
+                          ? 'All seasons'
+                          : _seasons.join(', '),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 14),
+            Card(
+              key: _editSectionKey,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Piece Name & Group', style: text.titleMedium),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _name,
+                      maxLength: 80,
+                      decoration: const InputDecoration(labelText: 'Item name'),
+                      validator: (value) => (value ?? '').trim().isEmpty
+                          ? 'Enter an item name.'
+                          : null,
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey(_category),
+                      initialValue: _category,
+                      decoration: const InputDecoration(labelText: 'Category'),
+                      items: [
+                        for (final category in categoryBySlot.values)
+                          DropdownMenuItem(
+                            value: category,
+                            child: Text(category),
+                          ),
+                      ],
+                      onChanged: _busy
+                          ? null
+                          : (value) => setState(() {
+                              _category = value!;
+                              if (_garmentType != null &&
+                                  garmentTypeToCategory[_garmentType] !=
+                                      _category) {
+                                _garmentType = null;
+                              }
+                            }),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            _SectionCard(
+              icon: Icons.checkroom_outlined,
+              title: 'Category',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final entry in garmentTypeToCategory.entries)
+                    ChoiceChip(
+                      label: Text(entry.key),
+                      selected: _garmentType == entry.key,
+                      onSelected: _busy
+                          ? null
+                          : (selected) => setState(() {
+                              if (selected) {
+                                _garmentType = entry.key;
+                                _category = entry.value;
+                              } else {
+                                _garmentType = null;
+                              }
+                            }),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _SectionCard(
+              icon: Icons.calendar_today_outlined,
+              title: 'Seasons',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final season in garmentSeasons)
+                    FilterChip(
+                      label: Text(season),
+                      selected: _seasons.contains(season),
+                      onSelected: _busy
+                          ? null
+                          : (selected) => setState(() {
+                              if (selected) {
+                                _seasons.add(season);
+                              } else {
+                                _seasons.remove(season);
+                              }
+                            }),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _SectionCard(
+              icon: Icons.auto_awesome_outlined,
+              title: 'Style',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final style in garmentStyles)
+                    ChoiceChip(
+                      label: Text(style),
+                      selected: _style == style,
+                      onSelected: _busy
+                          ? null
+                          : (_) => setState(() => _style = style),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _SectionCard(
+              icon: Icons.layers_outlined,
+              title: 'Pattern',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final pattern in garmentPatterns)
+                    ChoiceChip(
+                      label: Text(pattern),
+                      selected: _pattern == pattern,
+                      onSelected: _busy
+                          ? null
+                          : (_) => setState(() => _pattern = pattern),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _SectionCard(
+              icon: Icons.local_fire_department_outlined,
+              title: 'Warmth Level ($_warmthLevel/5)',
+              child: Row(
+                children: [
+                  for (var level = 1; level <= 5; level++)
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          end: level < 5 ? 8 : 0,
+                        ),
+                        child: Semantics(
+                          button: true,
+                          selected: _warmthLevel == level,
+                          label: 'Warmth level $level',
+                          child: Material(
+                            color: _warmthLevel == level
+                                ? colors.primary
+                                : colors.surfaceSoft,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(
+                                color: _warmthLevel == level
+                                    ? colors.primary
+                                    : colors.borderSoft,
+                              ),
+                            ),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: _busy
+                                  ? null
+                                  : () => setState(() => _warmthLevel = level),
+                              child: SizedBox(
+                                height: 48,
+                                child: Center(
+                                  child: Text(
+                                    '$level',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: _warmthLevel == level
+                                          ? Colors.white
+                                          : colors.inkWarm,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _SectionCard(
+              icon: Icons.palette_outlined,
+              title: 'Color',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final entry in wardrobePalette.entries)
+                        Semantics(
+                          button: true,
+                          label: 'Select ${entry.key} color',
+                          child: Tooltip(
+                            message: entry.key,
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: _busy
+                                  ? null
+                                  : () => setState(
+                                      () => _color.text = entry.value,
+                                    ),
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Color(
+                                    int.parse(
+                                      entry.value.replaceFirst('#', 'ff'),
+                                      radix: 16,
+                                    ),
+                                  ),
+                                  border: Border.all(
+                                    color:
+                                        _color.text.trim().toUpperCase() ==
+                                            entry.value
+                                        ? colors.primary
+                                        : colors.borderSoft,
+                                    width:
+                                        _color.text.trim().toUpperCase() ==
+                                            entry.value
+                                        ? 2.5
+                                        : 1,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _color,
+                    maxLength: 7,
+                    decoration: const InputDecoration(
+                      labelText: 'Color hex code',
+                      hintText: '#242124',
+                    ),
+                    validator: (value) =>
+                        clothingColorPattern.hasMatch(value?.trim() ?? '')
+                        ? null
+                        : 'Use a six-digit hex color.',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _SectionCard(
+              icon: Icons.description_outlined,
+              title: 'Pairing Note & Details',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: _description,
+                    maxLines: 2,
+                    maxLength: 240,
+                    decoration: const InputDecoration(
+                      labelText: 'Pairing note',
+                      hintText: 'How you like to style this piece',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _tags,
+                    maxLength: 120,
+                    decoration: const InputDecoration(
+                      labelText: 'Tags (comma separated)',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _price,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Purchase price (optional)',
+                    ),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) return null;
+                      return PurchasePrice.parse(value, 'USD') == null
+                          ? 'Enter a price with up to two decimal places.'
+                          : null;
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _currency,
+                    textCapitalization: TextCapitalization.characters,
+                    maxLength: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Currency code',
+                      hintText: 'EGP',
+                    ),
+                    validator: (value) {
+                      if (_price.text.trim().isEmpty) return null;
+                      return PurchasePrice.parse('0', value ?? '') == null
+                          ? 'Enter a three-letter currency code.'
+                          : null;
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (_photo != null && ref.watch(cloudAccountProvider) != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  'Saving uploads the selected photo to your private account wardrobe.',
+                  style: text.bodySmall,
+                ),
+              ),
+            PrimaryButton(
+              label: 'Save item',
+              onPressed: _busy || _waiting ? null : _save,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryPill extends StatelessWidget {
+  const _SummaryPill({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vestColors;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.borderSoft),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: 144,
-            child: _photo != null
-                ? Image.memory(
-                    _selectedPhoto!,
-                    fit: BoxFit.contain,
-                    semanticLabel: 'Selected garment photo',
-                  )
-                : GarmentImage(item: _defaults!),
-          ),
-          if (_photo != null)
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _processing
-                    ? 'Preparing cutout. You can save the original now.'
-                    : _cutout == null
-                    ? 'Original photo. A cutout works best on a plain or evenly lit background.'
-                    : _showCutout
-                    ? _cutoutProcessed
-                          ? 'Cutout preview'
-                          : 'On-device cutout preview'
-                    : 'Original photo',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          if (_cutout != null)
-            TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => setState(() => _showCutout = !_showCutout),
-              child: Text(_showCutout ? 'Use original photo' : 'Use cutout'),
-            ),
-          if (_cutout != null &&
-              _reviewed == null &&
-              _cutoutColor != null &&
-              _cutoutColor != _color.text)
-            Center(
-              child: ActionChip(
-                label: Text('Use color: $_cutoutColor'),
-                onPressed: _busy
-                    ? null
-                    : () => setState(() => _color.text = _cutoutColor!),
-              ),
-            ),
-          if (widget.sample) const Center(child: Text('Sample photo')),
-          if (widget.item == null && _photo != null)
-            if (ref.watch(clothingProcessingProvider) case final service?) ...[
-              if (_reviewed == null && !_waiting) ...[
-                const Text(
-                  String.fromEnvironment(
-                    'CLOTHING_PROCESSOR_DISCLOSURE',
-                    defaultValue:
-                        'Upload a garment-only photo to your private wardrobe storage. '
-                        'remove.bg receives the photo for background removal. When labeling is enabled, '
-                        'OpenAI receives a thumbnail to suggest labels. You can also enter details manually.',
-                  ),
-                ),
-                OutlinedButton(
-                  onPressed: _busy ? null : () => _process(service),
-                  child: Text(
-                    _attempted
-                        ? 'Retry photo processing'
-                        : 'Upload and process photo',
-                  ),
-                ),
-              ],
-              if (_remoteStatus != null)
-                Semantics(liveRegion: true, child: Text(_remoteStatus!)),
-              if (_waiting)
-                TextButton(
-                  onPressed: () => setState(() {
-                    _generation++;
-                    _waiting = false;
-                    _remoteStatus = 'Manual entry selected. An uploaded job may finish in the background.';
-                  }),
-                  child: const Text('Continue manually'),
-                ),
-              if (_reviewed != null)
-                Wrap(spacing: 8, children: _suggestions(_reviewed!.attributes)),
-            ],
-          TextButton(
-            onPressed: _busy ? null : _replacePhoto,
-            child: const Text('Choose a different photo'),
-          ),
-          TextFormField(
-            controller: _name,
-            maxLength: 80,
-            decoration: const InputDecoration(labelText: 'Item name'),
-            validator: (value) =>
-                (value ?? '').trim().isEmpty ? 'Enter an item name.' : null,
-          ),
-          DropdownButtonFormField<String>(
-            key: ValueKey(_category),
-            initialValue: _category,
-            decoration: const InputDecoration(labelText: 'Category'),
-            items: [
-              for (final category in categoryBySlot.values)
-                DropdownMenuItem(value: category, child: Text(category)),
-            ],
-            onChanged: _busy
-                ? null
-                : (value) => setState(() => _category = value!),
-          ),
-          TextFormField(
-            controller: _description,
-            maxLines: 2,
-            maxLength: 240,
-            decoration: const InputDecoration(labelText: 'Description'),
-          ),
-          TextFormField(
-            controller: _color,
-            maxLength: 7,
-            decoration: const InputDecoration(
-              labelText: 'Color hex code',
-              hintText: '#242124',
-            ),
-            validator: (value) =>
-                clothingColorPattern.hasMatch(value?.trim() ?? '')
-                ? null
-                : 'Use a six-digit hex color.',
-          ),
-          TextFormField(
-            controller: _tags,
-            maxLength: 120,
-            decoration: const InputDecoration(
-              labelText: 'Tags (comma separated)',
-            ),
-          ),
-          TextFormField(
-            controller: _price,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'Purchase price (optional)',
-            ),
-            validator: (value) {
-              if (value == null || value.trim().isEmpty) return null;
-              return PurchasePrice.parse(value, 'USD') == null
-                  ? 'Enter a price with up to two decimal places.'
-                  : null;
-            },
-          ),
-          TextFormField(
-            controller: _currency,
-            textCapitalization: TextCapitalization.characters,
-            maxLength: 3,
-            decoration: const InputDecoration(
-              labelText: 'Currency code',
-              hintText: 'EGP',
-            ),
-            validator: (value) {
-              if (_price.text.trim().isEmpty) return null;
-              return PurchasePrice.parse('0', value ?? '') == null
-                  ? 'Enter a three-letter currency code.'
-                  : null;
-            },
-          ),
-          const SizedBox(height: 16),
-          if (_photo != null && ref.watch(cloudAccountProvider) != null)
-            const Text(
-              'Saving uploads the selected photo to your private account wardrobe.',
-            ),
-          PrimaryButton(
-            label: 'Save item',
-            onPressed: _busy || _waiting ? null : _save,
+          Text(label, style: text.bodySmall),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({
+    required this.icon,
+    required this.title,
+    required this.child,
+  });
+
+  final IconData icon;
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vestColors;
+    final text = Theme.of(context).textTheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 18, color: colors.primary),
+                const SizedBox(width: 8),
+                Expanded(child: Text(title, style: text.titleMedium)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
 }

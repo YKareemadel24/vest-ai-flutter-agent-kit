@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme.dart';
 import 'preference_store.dart';
 import 'style_preferences.dart';
 
@@ -50,6 +51,7 @@ class _EditPreferencesState extends State<_EditPreferences> {
   final _form = GlobalKey<FormState>();
   late String coverage = widget.initial.coverage;
   late String presentation = widget.initial.presentation;
+  late int restDays = widget.initial.restDays;
   late int bias = widget.initial.comfortBias;
   late final zone = TextEditingController(
     text: widget.initial.timezone == 'auto' ? '' : widget.initial.timezone,
@@ -81,6 +83,8 @@ class _EditPreferencesState extends State<_EditPreferences> {
         preferredColors: preferred,
         avoidedColors: avoided,
         comfortBias: bias,
+        restDays: restDays,
+        themeId: widget.initial.themeId,
       );
       await widget.store.write('style', p.toJson());
       if (mounted) Navigator.of(context).pop();
@@ -159,6 +163,12 @@ class _EditPreferencesState extends State<_EditPreferences> {
                   bias = ['Runs cold', 'Neutral', 'Runs warm'].indexOf(s) - 1,
             ),
             options(
+              'Outfit repeat interval (days)',
+              StylePreferences.restOptions.map((days) => days.toString()),
+              (s) => s == restDays.toString(),
+              (s, _) => restDays = int.parse(s),
+            ),
+            options(
               'Preferred styles',
               ['casual', 'formal', 'smart casual', 'streetwear', 'sporty'],
               styles.contains,
@@ -227,4 +237,134 @@ class _EditPreferencesState extends State<_EditPreferences> {
       ),
     ),
   );
+}
+
+class ThemeSettingsCard extends ConsumerWidget {
+  const ThemeSettingsCard({super.key});
+
+  Future<void> _selectPalette(
+    BuildContext context,
+    WidgetRef ref,
+    StylePreferences current,
+    String themeId,
+  ) async {
+    if (current.themeId == themeId) return;
+    try {
+      final store = await ref.read(preferenceStoreProvider.future);
+      await store.write('style', current.copyWith(themeId: themeId).toJson());
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update theme. Try again.')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefs = ref.watch(stylePreferencesProvider);
+    final current = prefs.value ?? const StylePreferences();
+    final colors = context.vestColors;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.palette_outlined, color: colors.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Appearance & Theme',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Choose a warm studio palette for your closet.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final palette in vestPalettes)
+                  Semantics(
+                    button: true,
+                    selected: current.themeId == palette.id,
+                    label: '${palette.name} theme',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: prefs.hasValue
+                          ? () => _selectPalette(
+                              context,
+                              ref,
+                              current,
+                              palette.id,
+                            )
+                          : null,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: current.themeId == palette.id
+                              ? palette.primarySoft
+                              : palette.surfaceSoft,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: current.themeId == palette.id
+                                ? palette.primary
+                                : colors.borderSoft,
+                            width: current.themeId == palette.id ? 1.5 : 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: palette.primary,
+                                border: Border.all(
+                                  color: palette.background,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                palette.name,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: current.themeId == palette.id
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: colors.inkWarm,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
