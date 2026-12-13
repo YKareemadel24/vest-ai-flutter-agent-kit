@@ -102,13 +102,8 @@ class WardrobeSnapshot implements WardrobeRepository, OutfitRepository {
         if (woreTogether || plannedTogether) score -= (7 - index) * 100;
       }
       if (weather != null) {
-        final hasWarmPiece = ids.any((id) {
-          final item = garments[id]!;
-          return item.category == 'Outerwear' ||
-              item.tags.any((tag) => tag.toLowerCase() == 'winter');
-        });
-        if (weather.high >= 27 && !hasWarmPiece) score += 50;
-        if (weather.high <= 18 && hasWarmPiece) score += 50;
+        score += (100 * weatherFit(ids.map((id) => garments[id]!), weather))
+            .round();
       }
       ranked.add((outfit: outfit, score: score));
     }

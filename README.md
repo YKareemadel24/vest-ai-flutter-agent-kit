@@ -82,7 +82,7 @@ Run `deno test --frozen --config=supabase/functions/process-clothing/deno.json s
 
 ## Outfit suggestions
 
-In Settings choose styling, coverage, colors, comfort and time zone. On Home, select **Suggest an outfit** to combine owned pieces and inspect why they were selected. Pin a piece or swap it before saving. Calendar fills available dates in a ten-day window and preserves existing plans. Missing or stale forecasts use weather-independent scoring.
+In Settings choose styling, coverage, colors, comfort and time zone. On Home, select **Suggest an outfit** to combine owned pieces and inspect why they were selected. Pin a piece or swap it before saving. Suggestions read each garment's seasons and warmth: on a clearly cold or hot day they use pieces that suit the season, pick the layer that fits the forecast, and say so when nothing in season is available. Calendar fills available dates in a ten-day window and preserves existing plans. Missing or stale forecasts use weather-independent scoring.
 
 ## What is grounded in the supplied reference
 

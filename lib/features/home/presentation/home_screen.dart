@@ -14,6 +14,17 @@ import '../../recommendations/outfit_engine.dart';
 import '../../weather/style_preferences.dart';
 import '../../weather/wardrobe_weather.dart';
 
+/// The reason that explains how a suggestion suits the forecast, if it has one.
+String? weatherReason(OutfitSuggestion suggestion) {
+  const codes = {
+    OutfitReason.weatherWarm,
+    OutfitReason.weatherLight,
+    OutfitReason.seasonGap,
+  };
+  final index = suggestion.reasonCodes.indexWhere(codes.contains);
+  return index < 0 ? null : suggestion.reasons[index];
+}
+
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -214,6 +225,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : snapshot.byId(snapshot.resolveSuggestion(outfit).id);
     final isCurrentFavorite =
         resolvedSaved?.isFavorite ?? outfit?.isFavorite ?? false;
+    final weatherLine = suggestion == null ? null : weatherReason(suggestion);
 
     final material = MaterialLocalizations.of(context);
     final text = Theme.of(context).textTheme;
@@ -354,6 +366,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                               color: colors.primary,
                                             ),
                                           ),
+                                          if (weatherLine
+                                              case final reason?) ...[
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              reason,
+                                              maxLines: 3,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: text.bodySmall?.copyWith(
+                                                color: colors.textSecondary,
+                                              ),
+                                            ),
+                                          ],
                                         ],
                                       ),
                                     ),

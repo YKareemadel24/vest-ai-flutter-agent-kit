@@ -62,7 +62,9 @@ P1-06 through P1-10 passed 26 automated tests and static analysis. Android debug
 - [x] **P3-01 Location/preferences:** user-selected city/timezone, styles, coverage preferences, comfort bias.
 - [x] **P3-02 Weather adapter:** current/forecast retrieval with status/error/stale handling and caching.
 - [x] **P3-03 Core recommendation engine:** eligible templates, hard constraints, color/weather/style/rotation scoring and reason codes.
+  - Weather fit (2026-12-13): suggestions now read each garment's reviewed seasons and warmth. Clearly cold or hot days hold back out-of-season pieces, choose the layer that fits the forecast high and low, and report `season_gap` when nothing in season can complete a look. Saved-outfit ranking uses the same model. Without a forecast, scoring stays weather-independent.
 - [x] **P3-04 Home suggestions:** use actual wardrobe + weather when present, regenerate and explanation detail; gracefully handle no candidate.
+  - The suggestion card now shows the weather reason beside the forecast subtitle.
 - [x] **P3-05 10-day scheduler:** fill empty dates, preserve manual choices, avoid repetition where possible; forecast gaps transparent.
 
 **Gate 3:** Recommendations are fully explainable and valid for owned garments; 10-day scheduling never invents weather or overwrites existing plans by default.
