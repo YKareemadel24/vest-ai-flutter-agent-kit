@@ -1,8 +1,16 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Include the installer only in an explicitly requested direct-distribution APK.
+val standalone = providers.gradleProperty("dart-defines").orNull.orEmpty()
+    .split(",").any {
+        String(Base64.getDecoder().decode(it)) == "VEST_STANDALONE=true"
+    }
 
 android {
     namespace = "com.example.ai_wardrobe_app"
@@ -27,6 +35,18 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    if (!standalone) {
+        sourceSets.getByName("main").java.srcDir("src/play/kotlin")
+    } else {
+        sourceSets.getByName("main") {
+            java.srcDir("src/standalone/kotlin")
+            res.srcDir("src/standalone/res")
+        }
+        listOf("debug", "profile", "release").forEach {
+            sourceSets.maybeCreate(it).manifest.srcFile("src/standalone/AndroidManifest.xml")
+        }
     }
 
     buildTypes {

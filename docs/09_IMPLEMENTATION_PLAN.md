@@ -91,7 +91,8 @@ Local verification passed for P4-01 through P4-04. Flutter tests cover upload co
 - [ ] **P5-04** Build/release automation, icon/branding, real-device iOS+Android testing, app store permissions copy.
   - [x] Ribbon hanger launcher icons for Android and iOS, plus web app icons and favicon.
   - [x] In-app updates (2026-12-13) check at launch and from **Settings → App update**. Android supports background downloads, restart and required Play updates. iOS opens the App Store sheet. Settings restores postponed updates and offers a retry after a 20-second timeout. Analysis passed, all 91 tests passed with simulated store flows, and the Android debug APK built successfully.
-  - [ ] Build on macOS for iOS and verify real updates on devices through Google Play and the App Store.
+  - [x] Standalone Android updates (2026-12-13) use GitHub Releases with explicit user confirmation. Both debug variants built, only the standalone APK requested install permission, analysis passed and all 96 tests passed.
+  - [ ] Configure production signing, verify a signed standalone upgrade on Android, build on macOS for iOS and verify real updates through Google Play and the App Store.
 
 **Gate 5:** Security/privacy signoff, real-device QA, no debug credentials/assets, release candidate passes app distribution checks.
 

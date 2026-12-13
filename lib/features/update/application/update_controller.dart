@@ -146,6 +146,7 @@ class UpdateController extends Notifier<UpdateSnapshot> {
         _setPrompt(UpdatePromptState(downloading));
       case UpdateOutcome.declined:
         await postpone();
+      case UpdateOutcome.permissionNeeded:
       case UpdateOutcome.failed:
         _setPrompt(
           UpdatePromptState(
@@ -161,7 +162,10 @@ class UpdateController extends Notifier<UpdateSnapshot> {
     if (outcome == UpdateOutcome.accepted) {
       // The App Store sheet has closed. Google Play is installing and will
       // restart the app.
-      if (offer.flow == UpdateFlow.appStore) {
+      if (offer.flow == UpdateFlow.standalone) {
+        // Opening the installer does not confirm that the app was updated.
+        hide();
+      } else if (offer.flow == UpdateFlow.appStore) {
         await postpone();
       } else {
         _setPrompt(UpdatePromptState(offer.at(UpdateStage.installing)));
@@ -177,6 +181,9 @@ class UpdateController extends Notifier<UpdateSnapshot> {
       UpdatePromptState(
         offer,
         error: switch (outcome) {
+          UpdateOutcome.permissionNeeded => 'Allow installs from Vest AI in Android settings, then tap Update again.',
+          _ when offer.flow == UpdateFlow.standalone =>
+            'Could not download, verify or open the APK. Try again.',
           UpdateOutcome.declined =>
             'This update is required. Install it to continue.',
           _ when offer.flow == UpdateFlow.appStore =>

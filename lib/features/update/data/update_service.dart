@@ -1,6 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:in_app_update_flutter/in_app_update_flutter.dart';
+
+part 'github_updates.dart';
 
 /// How an update reaches this device.
 enum UpdateFlow {
@@ -12,6 +18,8 @@ enum UpdateFlow {
 
   /// The App Store sheet opens inside the app.
   appStore,
+
+  standalone,
 }
 
 /// Where an update already is when it is offered.
@@ -91,7 +99,7 @@ class InstallState {
 }
 
 /// How a store flow ended.
-enum UpdateOutcome { accepted, declined, failed }
+enum UpdateOutcome { accepted, declined, failed, permissionNeeded }
 
 abstract interface class UpdateService {
   /// False where the stores offer no in-app update, such as web and desktop.
@@ -110,9 +118,16 @@ abstract interface class UpdateService {
   Future<UpdateOutcome> updateNow(UpdateOffer offer);
 }
 
-final updateServiceProvider = Provider<UpdateService>(
-  (_) => PlayStoreUpdates(),
-);
+final updateServiceProvider = Provider<UpdateService>((ref) {
+  if (!kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      const bool.fromEnvironment('VEST_STANDALONE')) {
+    final client = http.Client();
+    ref.onDispose(client.close);
+    return GithubUpdates(client);
+  }
+  return PlayStoreUpdates();
+});
 
 /// Talks to Google Play and the App Store through `in_app_update_flutter`.
 /// Every failure comes back as a result, so a store problem never throws

@@ -88,12 +88,21 @@ In Settings choose styling, coverage, colors, comfort and time zone. On Home, se
 
 On Android and iOS the app checks for updates at launch. **Settings → App update** shows the result and lets you check again or reopen an available update. If the store does not respond within 20 seconds, choose **Try again**.
 
-- **Android** uses a background download when Google Play allows it, then offers a restart. Vest AI requires the full-screen Play flow for a priority-5 release when immediate updates are allowed. It also resumes an interrupted immediate update.
+- **Standard Android builds** use a background download when Google Play allows it, then offer a restart. Vest AI requires the full-screen Play flow for a priority-5 release when immediate updates are allowed. It also resumes an interrupted immediate update.
 - **iOS** opens the App Store sheet inside the app. You can postpone the update.
 
 **Not now** suppresses automatic reminders for that optional version on this device. Web and desktop skip store checks.
 
 For end-to-end testing, install an older Android build from Google Play and make a newer release available to the same test account. On iOS, use a device with an older build whose bundle ID has a newer App Store listing in the selected storefront. The iOS check sends the bundle ID and storefront country to `itunes.apple.com`.
+
+### Standalone Android APKs
+
+Install the first standalone APK manually. It checks the [latest public GitHub release](https://github.com/YKareemadel24/vest-ai-flutter-agent-kit/releases/latest) without a token. Standard builds keep using Play even when installed manually. Never upload a standalone build to Google Play.
+
+1. Configure a stable private signing key outside source control before public distribution. The current Gradle release configuration uses debug signing for testing. Keep the same application ID and signing key for every upgrade.
+2. For a local test build, run `flutter build apk --debug --build-number=42 --dart-define=VEST_STANDALONE=true`. Increase the build number for each new APK. Use release mode with production signing for distribution.
+3. Attach one universal APK named `vest-ai-42.apk` to a stable GitHub release such as `v1.2.3`. Replace 42 with the actual Android version code. The updater requires GitHub's SHA-256 asset digest and accepts files up to 300 MB.
+4. Tap **Update** in Vest AI. If prompted, review Android's install permission for Vest AI, return and tap **Update** again. Vest AI verifies the download, package, signer and version before opening Android's confirmation screen. Canceling leaves the update available in Settings.
 
 ## What is grounded in the supplied reference
 

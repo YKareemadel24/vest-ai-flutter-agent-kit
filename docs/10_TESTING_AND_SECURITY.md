@@ -2,6 +2,8 @@
 
 ## Testing pyramid
 
+- **Standalone Android updates** use public GitHub metadata. On a device, verify permission denial, cancellation, retry, and upgrading a signed older build without losing wardrobe data. Reject mismatched packages, certificates, build numbers and digests. Inspect the standard APK for absence of the installer permission.
+
 - **Unit:** date-only logic, clothing taxonomy, filters, selected outfits, weather normalization, scoring and scheduler.
 - **Widget:** Home, Calendar month grid, Wardrobe search/filter, Add image path/cancel, review form, a11y labels and empty/loading/error.
 - **Update tests** use a fake store for launch prompts, background downloads, restart, required updates, App Store actions and Settings. Verify that a late response after a timeout cannot replace a retry and that a postponed restart reopens without another download.

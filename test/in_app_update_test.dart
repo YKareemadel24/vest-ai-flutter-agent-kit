@@ -86,6 +86,50 @@ UpdateController controllerOf(WidgetTester tester) =>
         .read(updateControllerProvider.notifier);
 
 void main() {
+  testWidgets(
+    'Settings distinguishes a missing GitHub release from a failed check',
+    (tester) async {
+      final updates = FakeUpdateService(
+        supported: true,
+        report: const NoPublishedRelease(),
+      );
+      await launch(tester, updates);
+      await openSettings(tester);
+      expect(find.text('No public GitHub release was found.'), findsOneWidget);
+      updates.report = const UpToDate();
+      await tap(tester, 'Check');
+      expect(find.text('You have the latest version.'), findsOneWidget);
+    },
+  );
+
+  testWidgets('standalone APK permission and confirmation stay recoverable', (
+    tester,
+  ) async {
+    final updates = FakeUpdateService(
+      supported: true,
+      report: const UpdateFound(
+        UpdateOffer(
+          flow: UpdateFlow.standalone,
+          token: 'apk:42',
+          version: 'v1.2.3',
+        ),
+      ),
+    )..outcome = UpdateOutcome.permissionNeeded;
+    await launch(tester, updates);
+    expect(find.textContaining('v1.2.3 from GitHub'), findsOneWidget);
+    await tap(tester, 'Update');
+    expect(find.textContaining('Allow installs'), findsOneWidget);
+    updates.outcome = UpdateOutcome.failed;
+    await tap(tester, 'Update');
+    expect(find.textContaining('Could not download'), findsOneWidget);
+    updates.outcome = UpdateOutcome.accepted;
+    await tap(tester, 'Update');
+    expect(find.byType(UpdateDialog), findsNothing);
+    await openSettings(tester);
+    expect(find.text('Version v1.2.3 is available.'), findsOneWidget);
+    expect(updates.downloads, isEmpty);
+  });
+
   test('Google Play: a critical update blocks and others download in the background', () {
     final critical = androidReport(play(priority: 5)) as UpdateFound;
     expect(critical.offer.required, isTrue);

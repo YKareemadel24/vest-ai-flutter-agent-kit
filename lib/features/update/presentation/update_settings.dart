@@ -30,6 +30,11 @@ class UpdateSettings extends ConsumerWidget {
         'Check',
         controller.checkNow,
       ),
+      NoPublishedRelease() => (
+        'No public GitHub release was found.',
+        'Check',
+        controller.checkNow,
+      ),
       UpdateIncompatible(:final version, :final minimumOsVersion) => (
         minimumOsVersion == null
             ? 'Version $version is not available on this device.'

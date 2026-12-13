@@ -125,14 +125,23 @@ class UpdateDialog extends ConsumerWidget {
         : (prompt.progress! * 100).round();
     final later = !prompt.busy ? controller.postpone : null;
     return PopScope(
-      canPop: !offer.required,
+      canPop:
+          !offer.required &&
+          !(offer.flow == UpdateFlow.standalone && prompt.busy),
       child: AlertDialog(
+        scrollable: true,
         title: Text(title),
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(message),
+            if (offer.flow == UpdateFlow.standalone && prompt.busy) ...[
+              const SizedBox(height: 16),
+              const LinearProgressIndicator(
+                semanticsLabel: 'Downloading and verifying update',
+              ),
+            ],
             if (offer.stage case UpdateStage.downloading) ...[
               const SizedBox(height: 16),
               Semantics(
@@ -210,6 +219,10 @@ class UpdateDialog extends ConsumerWidget {
     'The new version is downloading in the background. You can keep using Vest AI.',
   ),
   UpdateStage.offered => switch (offer.flow) {
+    UpdateFlow.standalone => (
+      'Update available',
+      'Download ${offer.version} from GitHub? Android may ask you to allow installs from Vest AI. You confirm the installation.',
+    ),
     UpdateFlow.appStore => (
       'Update available',
       'Version ${offer.version} is available on the App Store.',
