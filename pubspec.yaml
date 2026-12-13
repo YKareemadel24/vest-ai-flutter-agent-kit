@@ -1,7 +1,7 @@
 name: ai_wardrobe_app
 description: Offline wardrobe and outfit planning demo.
 publish_to: none
-version: 0.1.0+1
+version: 2.0.0+2
 
 environment:
   sdk: ^3.13.7
