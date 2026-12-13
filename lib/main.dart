@@ -9,6 +9,7 @@ import 'core/theme.dart';
 import 'core/widgets.dart';
 import 'data/wardrobe_providers.dart';
 import 'features/intake/data/clothing_photos.dart';
+import 'features/update/presentation/update_prompt.dart';
 import 'features/weather/style_preferences.dart';
 
 Future<void> main() async {
@@ -76,36 +77,40 @@ class WardrobeApp extends ConsumerWidget {
       title: 'Vest AI',
       debugShowCheckedModeBanner: false,
       theme: wardrobeTheme(paletteId: themeId),
-      builder: (context, child) => ref
-          .watch(wardrobeSnapshotProvider)
-          .when(
-            data: (_) => child!,
-            loading: () => const Scaffold(
-              body: Center(
-                child: CircularProgressIndicator(
-                  semanticsLabel: 'Opening wardrobe',
+      // The prompt looks for an update once the app is on screen.
+      builder: (context, child) => UpdatePrompt(
+        navigatorKey: ref.watch(rootNavigatorKeyProvider),
+        child: ref
+            .watch(wardrobeSnapshotProvider)
+            .when(
+              data: (_) => child!,
+              loading: () => const Scaffold(
+                body: Center(
+                  child: CircularProgressIndicator(
+                    semanticsLabel: 'Opening wardrobe',
+                  ),
+                ),
+              ),
+              error: (_, _) => Scaffold(
+                bottomNavigationBar:
+                    ref.watch(cloudAccountProvider) != null ||
+                        ref.watch(guestSignInProvider) != null
+                    ? const SafeArea(child: AccountTile())
+                    : null,
+                body: SafeArea(
+                  child: EmptyState(
+                    title: 'Wardrobe unavailable',
+                    message: 'Your wardrobe could not be opened. Check your connection and retry.',
+                    actionLabel: 'Retry',
+                    onAction: () {
+                      ref.invalidate(databaseProvider);
+                      ref.invalidate(localRepositoryProvider);
+                    },
+                  ),
                 ),
               ),
             ),
-            error: (_, _) => Scaffold(
-              bottomNavigationBar:
-                  ref.watch(cloudAccountProvider) != null ||
-                      ref.watch(guestSignInProvider) != null
-                  ? const SafeArea(child: AccountTile())
-                  : null,
-              body: SafeArea(
-                child: EmptyState(
-                  title: 'Wardrobe unavailable',
-                  message: 'Your wardrobe could not be opened. Check your connection and retry.',
-                  actionLabel: 'Retry',
-                  onAction: () {
-                    ref.invalidate(databaseProvider);
-                    ref.invalidate(localRepositoryProvider);
-                  },
-                ),
-              ),
-            ),
-          ),
+      ),
       routerConfig: router,
     );
   }

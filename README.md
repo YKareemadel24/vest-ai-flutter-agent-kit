@@ -84,6 +84,17 @@ Run `deno test --frozen --config=supabase/functions/process-clothing/deno.json s
 
 In Settings choose styling, coverage, colors, comfort and time zone. On Home, select **Suggest an outfit** to combine owned pieces and inspect why they were selected. Pin a piece or swap it before saving. Suggestions read each garment's seasons and warmth: on a clearly cold or hot day they use pieces that suit the season, pick the layer that fits the forecast, and say so when nothing in season is available. Calendar fills available dates in a ten-day window and preserves existing plans. Missing or stale forecasts use weather-independent scoring.
 
+## In-app updates
+
+On Android and iOS the app checks for updates at launch. **Settings → App update** shows the result and lets you check again or reopen an available update. If the store does not respond within 20 seconds, choose **Try again**.
+
+- **Android** uses a background download when Google Play allows it, then offers a restart. Vest AI requires the full-screen Play flow for a priority-5 release when immediate updates are allowed. It also resumes an interrupted immediate update.
+- **iOS** opens the App Store sheet inside the app. You can postpone the update.
+
+**Not now** suppresses automatic reminders for that optional version on this device. Web and desktop skip store checks.
+
+For end-to-end testing, install an older Android build from Google Play and make a newer release available to the same test account. On iOS, use a device with an older build whose bundle ID has a newer App Store listing in the selected storefront. The iOS check sends the bundle ID and storefront country to `itunes.apple.com`.
+
 ## What is grounded in the supplied reference
 
 - **Home:** “Today's Outfit”, weather-dependent subtitle, outfit composition, week date selector, detail link, bottom navigation.

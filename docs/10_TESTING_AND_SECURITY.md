@@ -4,6 +4,7 @@
 
 - **Unit:** date-only logic, clothing taxonomy, filters, selected outfits, weather normalization, scoring and scheduler.
 - **Widget:** Home, Calendar month grid, Wardrobe search/filter, Add image path/cancel, review form, a11y labels and empty/loading/error.
+- **Update tests** use a fake store for launch prompts, background downloads, restart, required updates, App Store actions and Settings. Verify that a late response after a timeout cannot replace a retry and that a postponed restart reopens without another download.
 - **Integration:** full item-add/build/schedule journey; process/retry state; auth and per-user storage isolation.
 - **Visual:** compare individual screens to reference images at matched approximate viewport sizes; use golden snapshots once layout is stable.
 
@@ -32,6 +33,7 @@ See `06_RECOMMENDATION_ENGINE.md` for fixtures. Add property-like tests for: uni
 - Request idempotency on processing/10-day schedule prevents duplicate jobs and plans.
 - Secret scanning on commits/CI; no provider API keys in mobile bundle.
 - Background removal and vision models may process personal photos: disclose processors/retention and allow deletion.
+- Update checks contact Google Play or, on iOS, `itunes.apple.com` with the bundle ID and storefront country. Failed checks leave the app usable. Verify priority-5 and interrupted immediate updates on a Google Play test track and the App Store sheet on an iPhone before release.
 
 ## Performance/robustness
 

@@ -21,10 +21,17 @@ import '../features/wardrobe/presentation/wardrobe_screen.dart';
 import '../features/weather/style_settings.dart';
 import '../features/weather/weather_settings.dart';
 import '../features/onboarding/welcome_guide.dart';
+import '../features/update/presentation/update_settings.dart';
 import 'app_shell.dart';
+
+/// The root navigator, so the update dialog can open above every route.
+final rootNavigatorKeyProvider = Provider<GlobalKey<NavigatorState>>(
+  (_) => GlobalKey<NavigatorState>(),
+);
 
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
+    navigatorKey: ref.watch(rootNavigatorKeyProvider),
     initialLocation: '/home',
     errorBuilder: (_, _) => const _UnavailableScreen(),
     routes: [
@@ -156,6 +163,8 @@ final routerProvider = Provider<GoRouter>((ref) {
                         child: WeatherSettings(),
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    const Card(child: UpdateSettings()),
                   ],
                 ),
               ),
